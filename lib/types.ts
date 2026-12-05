@@ -1,8 +1,10 @@
+import emojiRegex from 'emoji-regex'
+
 export type Role = 'Novio' | 'Novia'
 
-export const REACTION_EMOJIS = ['❤️', '😍', '😂', '🥹', '🔥', '👍'] as const
+export const QUICK_REACTION_EMOJIS = ['❤️', '😍', '😂', '🥹', '🔥', '👍'] as const
 
-export type ReactionEmoji = (typeof REACTION_EMOJIS)[number]
+export type ReactionEmoji = string
 
 export type Pin = {
   id: string
@@ -45,5 +47,7 @@ export function isRole(value: unknown): value is Role {
 }
 
 export function isReactionEmoji(value: unknown): value is ReactionEmoji {
-  return typeof value === 'string' && REACTION_EMOJIS.some((emoji) => emoji === value)
+  if (typeof value !== 'string' || value.length > 32) return false
+  const matches = value.match(emojiRegex())
+  return matches?.length === 1 && matches[0] === value
 }

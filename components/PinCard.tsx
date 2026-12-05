@@ -1,8 +1,11 @@
 'use client'
+import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { isVideoUrl } from '../lib/images'
-import { REACTION_EMOJIS } from '../lib/types'
+import { QUICK_REACTION_EMOJIS } from '../lib/types'
 import type { Pin, ReactionEmoji, Role } from '../lib/types'
+
+const EmojiPicker = dynamic(() => import('emoji-picker-react'), { ssr: false })
 
 export default function PinCard({
   pin,
@@ -111,21 +114,11 @@ export default function PinCard({
             ) : null}
           </div>
 
-          <button
-            type="button"
-            onClick={() => setPickerOpen((open) => !open)}
-            disabled={saving}
-            aria-label={`Reaccionar como ${role}`}
-            aria-expanded={pickerOpen}
-            className="shrink-0 rounded-full bg-violet-50 px-2.5 py-1 text-sm text-violet-700 transition hover:bg-violet-100 disabled:opacity-50"
-          >
-            {myReaction ? `${myReaction.emoji} +` : '＋😊'}
-          </button>
         </div>
 
-        {pickerOpen ? (
-          <div className="flex flex-wrap gap-1" role="group" aria-label={`Reacciones de ${role}`}>
-            {REACTION_EMOJIS.map((emoji) => (
+        <div className="flex items-center justify-between gap-1" role="group" aria-label={`Reacciones rápidas de ${role}`}>
+          <div className="flex items-center gap-0.5">
+            {QUICK_REACTION_EMOJIS.map((emoji) => (
               <button
                 key={emoji}
                 type="button"
@@ -134,16 +127,55 @@ export default function PinCard({
                 aria-label={
                   myReaction?.emoji === emoji
                     ? `Quitar reacción ${emoji}`
-                    : `Reaccionar con ${emoji}`
+                    : `Reaccionar como ${role} con ${emoji}`
                 }
                 aria-pressed={myReaction?.emoji === emoji}
-                className={`rounded-full px-2 py-1 text-lg transition hover:bg-violet-100 disabled:opacity-50 ${
+                className={`rounded-full px-1.5 py-1 text-lg transition hover:bg-violet-100 disabled:opacity-50 ${
                   myReaction?.emoji === emoji ? 'bg-violet-100 ring-1 ring-violet-400' : ''
                 }`}
               >
                 {emoji}
               </button>
             ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            disabled={saving}
+            aria-label={`Ver todos los emojis para ${role}`}
+            aria-expanded={pickerOpen}
+            className="shrink-0 rounded-full bg-violet-50 px-2 py-1 text-sm font-semibold text-violet-700 transition hover:bg-violet-100 disabled:opacity-50"
+          >
+            ▾
+          </button>
+        </div>
+
+        {pickerOpen ? (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/40 p-3 backdrop-blur-sm"
+            onClick={() => setPickerOpen(false)}
+          >
+            <div className="w-full max-w-[360px]" onClick={(event) => event.stopPropagation()}>
+              <div className="mb-2 flex items-center justify-between rounded-xl bg-white px-3 py-2">
+                <span className="text-sm font-semibold text-slate-700">
+                  Todos los emojis · {role}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPickerOpen(false)}
+                  aria-label="Cerrar selector de emojis"
+                  className="rounded-full px-2 py-1 text-slate-500 hover:bg-slate-100"
+                >
+                  ✕
+                </button>
+              </div>
+              <EmojiPicker
+                onEmojiClick={(emojiData) => void chooseReaction(emojiData.emoji)}
+                width="100%"
+                height={400}
+                lazyLoadEmojis
+              />
+            </div>
           </div>
         ) : null}
 

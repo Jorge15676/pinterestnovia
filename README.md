@@ -8,7 +8,7 @@ hay algo nuevo.
 
 - Galeria con todos los pines del tablero (imagenes y videos).
 - Panel lateral de comentarios con respuestas anidadas.
-- Reacciones con emoji por pin; Novio y Novia pueden tener una reaccion distinta.
+- Reacciones con emoji por pin; Novio y Novia pueden tener una reaccion distinta, con accesos rapidos y un selector con el catalogo completo de emojis.
 - Elegir rol: **Novio** o **Novia** (se recuerda en el dispositivo y se puede cambiar arriba).
 - Sincronizacion automatica del tablero cada 30 minutos con GitHub Actions.
 - Boton **Sincronizar tablero** para lanzarla al momento.
