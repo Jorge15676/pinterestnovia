@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
-import { addComment, listComments } from '../../../lib/data'
+import { addComment, getRoleNames, listComments } from '../../../lib/data'
 import { appLink, sendTelegram } from '../../../lib/notify'
-import { isRole } from '../../../lib/types'
+import { boardTitle, isRole } from '../../../lib/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -46,12 +46,13 @@ export async function POST(req: Request) {
       if (!comments.some((comment) => comment.id === parentId)) parentId = null
     }
 
+    const names = await getRoleNames()
     const comment = await addComment({ pinId, content, author, parentId })
 
     if (author === 'Novia') {
       const link = appLink(pinId)
       await sendTelegram(
-        `Nueva respuesta de tu novia en Nuestro Tablon:\n"${content.slice(0, 180)}"${link ? `\n\n${link}` : ''}`,
+        `Nueva respuesta de ${names.Novia} en ${boardTitle(names)}:\n"${content.slice(0, 180)}"${link ? `\n\n${link}` : ''}`,
       )
     }
 

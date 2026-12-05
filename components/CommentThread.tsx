@@ -1,7 +1,8 @@
 'use client'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
-import type { Comment, Role } from '../lib/types'
+import { displayRoleName } from '../lib/types'
+import type { Comment, Role, RoleNames } from '../lib/types'
 
 const fetcher = async (url: string) => {
   const response = await fetch(url)
@@ -42,14 +43,16 @@ function byDate(a: Comment, b: Comment) {
 function QuotedMessage({
   comment,
   role,
+  roleNames,
   onCancel,
 }: {
   comment: Comment
   role: Role
+  roleNames: RoleNames
   onCancel?: () => void
 }) {
   const style = roleStyle(comment.author)
-  const target = comment.author === role ? 'ti' : comment.author
+  const target = comment.author === role ? 'ti' : displayRoleName(comment.author, roleNames)
 
   return (
     <div className={`mb-2 flex items-start gap-2 rounded-lg border-l-4 px-3 py-2 ${style.quote}`}>
@@ -77,12 +80,14 @@ function QuotedMessage({
 
 function Composer({
   role,
+  roleNames,
   placeholder,
   onSubmit,
   replyingTo,
   onCancel,
 }: {
   role: Role
+  roleNames: RoleNames
   placeholder: string
   onSubmit: (content: string) => Promise<void>
   replyingTo?: Comment | null
@@ -115,7 +120,7 @@ function Composer({
       }`}
     >
       {replyingTo ? (
-        <QuotedMessage comment={replyingTo} role={role} onCancel={onCancel} />
+        <QuotedMessage comment={replyingTo} role={role} roleNames={roleNames} onCancel={onCancel} />
       ) : null}
       <textarea
         value={text}
@@ -133,7 +138,7 @@ function Composer({
       />
       <div className="mt-2 flex items-center justify-between gap-2">
         <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${roleStyle(role).badge}`}>
-          {role}
+          {displayRoleName(role, roleNames)}
         </span>
         <div className="flex items-center gap-2">
           {onCancel ? (
@@ -166,12 +171,14 @@ function CommentBubble({
   onReply,
   replyActive,
   role,
+  roleNames,
 }: {
   comment: Comment
   quoted?: Comment | null
   onReply: () => void
   replyActive: boolean
   role: Role
+  roleNames: RoleNames
 }) {
   const style = roleStyle(comment.author)
   const mine = comment.author === role
@@ -182,7 +189,7 @@ function CommentBubble({
         <div
           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${style.avatar}`}
         >
-          {comment.author.slice(0, 1)}
+          {displayRoleName(comment.author, roleNames).slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <div
@@ -190,10 +197,10 @@ function CommentBubble({
               mine ? style.bubble : 'border border-slate-200 bg-white'
             } ${replyActive ? 'ring-2 ring-violet-200' : ''}`}
           >
-            {quoted ? <QuotedMessage comment={quoted} role={role} /> : null}
+            {quoted ? <QuotedMessage comment={quoted} role={role} roleNames={roleNames} /> : null}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style.badge}`}>
-                {mine ? 'Tú' : comment.author}
+                {displayRoleName(comment.author, roleNames)}
               </span>
               <span className="text-[11px] text-slate-400">{formatDate(comment.created_at)}</span>
             </div>
@@ -216,7 +223,15 @@ function CommentBubble({
   )
 }
 
-export default function CommentThread({ pinId, role }: { pinId: string; role: Role }) {
+export default function CommentThread({
+  pinId,
+  role,
+  roleNames,
+}: {
+  pinId: string
+  role: Role
+  roleNames: RoleNames
+}) {
   const { data, error, isLoading, mutate } = useSWR(`/api/comments?pinId=${pinId}`, fetcher, {
     refreshInterval: 4000,
     revalidateOnFocus: true,
@@ -286,7 +301,8 @@ export default function CommentThread({ pinId, role }: { pinId: string; role: Ro
         <Composer
           key={`reply-${key}`}
           role={role}
-          placeholder={`Responde a ${comment.author}...`}
+          roleNames={roleNames}
+          placeholder={`Responde a ${displayRoleName(comment.author, roleNames)}...`}
           replyingTo={comment}
           onSubmit={(content) => addComment(content, comment.id)}
           onCancel={() => setReplyingToId(null)}
@@ -324,6 +340,7 @@ export default function CommentThread({ pinId, role }: { pinId: string; role: Ro
               <CommentBubble
                 comment={root}
                 role={role}
+                roleNames={roleNames}
                 onReply={() => toggleReply(root)}
                 replyActive={replyingToId === root.id}
               />
@@ -340,6 +357,7 @@ export default function CommentThread({ pinId, role }: { pinId: string; role: Ro
                         comment={reply}
                         quoted={byId.get(reply.parent_id || '') || null}
                         role={role}
+                        roleNames={roleNames}
                         onReply={() => toggleReply(reply)}
                         replyActive={replyingToId === reply.id}
                       />
@@ -360,12 +378,14 @@ export default function CommentThread({ pinId, role }: { pinId: string; role: Ro
         <Composer
           key="main"
           role={role}
+          roleNames={roleNames}
           placeholder="Escribe un comentario sobre este pin..."
           onSubmit={(content) => addComment(content, null)}
         />
         {replyTarget ? (
           <p className="mt-1 text-[11px] text-slate-400">
-            Tienes una respuesta abierta a {replyTarget.author === role ? 'ti' : replyTarget.author}.
+            Tienes una respuesta abierta a{' '}
+            {replyTarget.author === role ? 'ti' : displayRoleName(replyTarget.author, roleNames)}.
           </p>
         ) : null}
       </div>

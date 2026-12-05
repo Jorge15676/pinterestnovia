@@ -73,7 +73,7 @@ export async function fetchPinMetadata(rawUrl: string): Promise<PinMetadata> {
     // seguimos con el HTML
   }
 
-  if (!image || !title) {
+  if (!image || !title || !video) {
     try {
       const response = await fetch(canonical, {
         headers: { 'User-Agent': UA, Accept: 'text/html' },
@@ -85,7 +85,7 @@ export async function fetchPinMetadata(rawUrl: string): Promise<PinMetadata> {
       image = image || metaContent(html, ['og:image', 'twitter:image'])
       video =
         metaContent(html, ['og:video', 'og:video:url', 'twitter:player:stream']) ||
-        (html.match(/https:\/\/[^"'\s]+\.(?:mp4|webm)(?:\?[^"'\s]*)?/i)?.[0] || null)
+        (html.match(/https:\/\/[^"'\s<>]+\.(?:mp4|webm|mov|m4v|m3u8)(?:\?[^"'\s<>]*)?/i)?.[0] || null)
     } catch {
       // sin HTML, nos quedamos con lo que haya
     }

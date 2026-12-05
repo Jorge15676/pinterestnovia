@@ -1,16 +1,18 @@
 import PinCard from './PinCard'
-import type { Pin, ReactionEmoji, Role } from '../lib/types'
+import type { Pin, ReactionEmoji, Role, RoleNames } from '../lib/types'
 
 export default function MasonryGrid({
   items,
   selectedId,
   role,
+  roleNames,
   onSelect,
   onReact,
 }: {
   items: Pin[]
   selectedId?: string | null
   role: Role
+  roleNames: RoleNames
   onSelect?: (pin: Pin) => void
   onReact: (pinId: string, emoji: ReactionEmoji | null) => Promise<void>
 }) {
@@ -21,6 +23,7 @@ export default function MasonryGrid({
           <PinCard
             pin={pin}
             role={role}
+            roleNames={roleNames}
             selected={pin.id === selectedId}
             onSelect={onSelect}
             onReact={onReact}

@@ -1,19 +1,20 @@
-# Nuestro Tablon
+# Board Covita y Jorge 🌻🐸❤️
 
-Una pagina privada para ver todos los pines del tablero de Pinterest que tenemos en pareja, con una ventana de
-comentarios al lado para escribir y responder. Los dos veis lo mismo, se actualiza sola y avisa por Telegram cuando
-hay algo nuevo.
+Una página compartida para ver los pines del tablero de Pinterest, reaccionar y conversar. Los dos veis lo mismo,
+se actualiza sola y avisa por Telegram cuando hay novedades.
 
 ## Que incluye
 
 - Galeria con todos los pines del tablero (imagenes y videos).
+- Reproducción de vídeos desde las tarjetas y el panel, incluidos streams HLS compatibles.
 - Panel lateral de comentarios con respuestas anidadas.
-- Reacciones con emoji por pin; Novio y Novia pueden tener una reaccion distinta, con accesos rapidos y un selector con el catalogo completo de emojis.
-- Elegir rol: **Novio** o **Novia** (se recuerda en el dispositivo y se puede cambiar arriba).
+- Reacciones con emoji por pin; Jorge y Covita pueden tener reacciones distintas, con accesos rápidos y un selector con el catálogo completo de emojis.
+- Elegir perfil: **Jorge** o **Covita** (se recuerda en el dispositivo y se puede cambiar arriba).
+- Cambiar los nombres de ambos perfiles; se guardan y comparten entre dispositivos.
 - Sincronizacion automatica del tablero cada 30 minutos con GitHub Actions.
 - Boton **Sincronizar tablero** para lanzarla al momento.
 - Boton **Anadir un pin** para pegar un enlace manualmente.
-- Avisos por Telegram cuando se anaden pines nuevos o cuando la novia comenta.
+- Avisos por Telegram cuando se añaden pines nuevos o cuando Covita comenta.
 - Funciona en modo local (solo tu PC) si todavia no has creado Supabase.
 
 ## 1. Crear Supabase (para que los dos veais lo mismo)
@@ -34,7 +35,7 @@ npm run seed
 
 La sincronizacion tambien importa `pins.json` automaticamente si la base esta vacia.
 
-Si Supabase ya estaba creado, vuelve a ejecutar `supabase.sql` para crear la tabla de reacciones.
+Si Supabase ya estaba creado, vuelve a ejecutar `supabase.sql` para crear las tablas de reacciones y nombres compartidos.
 
 > Si no configuras Supabase, la app arranca en **modo local**: veras los pines de `pins.json` y los comentarios se
 > guardaran en `data/local-db.json`, solo en ese ordenador.
@@ -53,7 +54,7 @@ TELEGRAM_BOT_TOKEN=123456:ABC...
 TELEGRAM_CHAT_ID=123456789
 ```
 
-Cuando la novia comente o se detecten pines nuevos, te llegara un mensaje. Para que los avisos funcionen en la nube,
+Cuando Covita comente o se detecten pines nuevos, te llegará un mensaje con un enlace directo al pin. Para que los avisos funcionen en la nube,
 anade tambien estos dos valores como **secrets** del repositorio (paso 4).
 
 ## 3. Sincronizar el tablero de Pinterest
@@ -76,6 +77,11 @@ En el repositorio de GitHub: **Settings > Secrets and variables > Actions > New 
 
 El workflow [`sync-board.yml`](./.github/workflows/sync-board.yml) se ejecuta cada 30 minutos y tambien se puede
 lanzar a mano desde la pestana **Actions > Sincronizar tablero de Pinterest > Run workflow**.
+El límite de captura es de 1000 pines por ejecución, suficiente para importar el tablero actual de unos 635 pines.
+En la primera ejecución manual se añaden los pines que falten sin duplicar los ya guardados. `pins.json` solo es
+una copia inicial de respaldo; ejecutar `npm run seed` por sí solo no importa todo el tablero actual.
+Si el tablero supera los 1000 pines, sube `MAX_PINS` en este workflow. Las ejecuciones automáticas agregan pines
+nuevos; no borran de Supabase los que se quiten después de Pinterest.
 
 ### Si Pinterest pide captcha o verificacion
 
@@ -94,13 +100,13 @@ Las cookies caducan cada cierto tiempo; si un dia la sincronizacion falla, vuelv
 El boton lanza el workflow de GitHub al instante.
 
 1. Crea un token en GitHub: **Settings > Developer settings > Personal access tokens > Fine-grained tokens**.
-   - Acceso solo al repositorio `NoviaPinterest`.
+   - Acceso solo al repositorio `pinterestnovia`.
    - Permiso **Actions: Read and write**.
 2. Anade a `.env.local` (y a Vercel):
 
 ```env
 GITHUB_DISPATCH_TOKEN=github_pat_...
-GITHUB_REPO=jorgemb10/NoviaPinterest
+GITHUB_REPO=Jorge15676/pinterestnovia
 SYNC_WORKFLOW_FILE=sync-board.yml
 GITHUB_REF=main
 ```
@@ -110,21 +116,26 @@ funcionando.
 
 ## 5. Publicar en Vercel
 
-1. Entra en [vercel.com](https://vercel.com), importa el repositorio `NoviaPinterest`.
+1. Entra en [vercel.com](https://vercel.com), importa el repositorio `pinterestnovia`.
 2. En **Environment Variables** anade:
    - `SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `DATA_BACKEND=supabase`
    - `TELEGRAM_BOT_TOKEN`
    - `TELEGRAM_CHAT_ID`
-   - `APP_URL` (la URL que te de Vercel, por ejemplo `https://nuestro-tablon.vercel.app`)
+   - `APP_URL` (la URL pública que te dé Vercel)
    - `GITHUB_DISPATCH_TOKEN`, `GITHUB_REPO`, `SYNC_WORKFLOW_FILE`, `GITHUB_REF` (opcionales)
-3. Despliega y comparte la URL con tu novia.
+3. Despliega y comparte la URL con Covita.
+
+El remoto Git `pinterestnovia` ya está configurado en este proyecto. Para publicar cambios desde esta carpeta,
+revisa `git status`, crea un commit y ejecuta `git push pinterestnovia main`. `.env.local` está excluido por
+`.gitignore`; no subas claves al repositorio.
 
 Nunca pongas `SUPABASE_SERVICE_ROLE_KEY` en una variable `NEXT_PUBLIC_*`.
 
 ## Uso diario
 
-- Elegis "Soy el novio" o "Soy la novia" la primera vez.
+- Elegís "Soy Jorge" o "Soy Covita" la primera vez.
 - Pulsais un pin y se abre el panel de comentarios al lado (en el movil, a pantalla completa).
 - **Responder** crea una respuesta dentro del mismo hilo.
 - **Sincronizar tablero** trae los pines nuevos al momento.
@@ -134,8 +145,8 @@ Nunca pongas `SUPABASE_SERVICE_ROLE_KEY` en una variable `NEXT_PUBLIC_*`.
 
 - Se avisa por Telegram cuando la sincronizacion encuentra pines nuevos en el tablero.
 - Pinterest no dice quien anadio cada pin, asi que el aviso es generico ("hay N pines nuevos").
-- Si la novia anade un pin con el boton **Anadir un pin** eligiendo el rol **Novia**, el aviso es especifico.
-- Cada comentario de la novia tambien genera un aviso.
+- Si Covita añade un pin con el botón **Añadir un pin**, el aviso incluye un enlace directo al pin.
+- Cada comentario de Covita también genera un aviso con enlace directo al pin.
 
 ## Problemas frecuentes
 

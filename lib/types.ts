@@ -1,6 +1,20 @@
 import emojiRegex from 'emoji-regex'
 
 export type Role = 'Novio' | 'Novia'
+export type RoleNames = Record<Role, string>
+
+export const DEFAULT_ROLE_NAMES: RoleNames = {
+  Novio: 'Jorge',
+  Novia: 'Covita',
+}
+
+export function boardTitle(names: RoleNames) {
+  return `Board ${names.Novia} y ${names.Novio} 🌻🐸❤️`
+}
+
+export function displayRoleName(role: string, names: RoleNames) {
+  return isRole(role) ? names[role] : role
+}
 
 export const QUICK_REACTION_EMOJIS = ['❤️', '😍', '😂', '🥹', '🔥', '👍'] as const
 

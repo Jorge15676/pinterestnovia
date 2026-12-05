@@ -1,8 +1,8 @@
 import '../styles/globals.css'
 
 export const metadata = {
-  title: 'Nuestro Tablón',
-  description: 'Nuestro tablero de Pinterest privado, con comentarios para los dos.',
+  title: 'Board Covita y Jorge 🌻🐸❤️',
+  description: 'Board compartido de Covita y Jorge.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

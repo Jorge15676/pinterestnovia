@@ -20,7 +20,7 @@ const BOARD_URL = (
   process.argv[2] ||
   'https://www.pinterest.com/jorgemb10/covi%2Bjorge/'
 ).trim()
-const MAX_PINS = Number(process.env.MAX_PINS || 500)
+const MAX_PINS = Number(process.env.MAX_PINS || 1000)
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
 
@@ -85,10 +85,40 @@ async function main() {
 
   console.log(`Guardados ${newPins.length} pines nuevos.`)
 
-  const appUrl = (process.env.APP_URL || '').trim()
+  const { data: profileRows, error: profileError } = await supabase
+    .from('board_settings')
+    .select('role, display_name')
+  if (profileError) throw new Error(`Configuracion de perfiles: ${profileError.message}`)
+  const profileNames = { Novio: 'Jorge', Novia: 'Covita' }
+  for (const profile of profileRows || []) {
+    if (profile.role === 'Novio' || profile.role === 'Novia') {
+      profileNames[profile.role] = profile.display_name
+    }
+  }
+
+  const { data: firstPin, error: firstPinError } = await supabase
+    .from('pins')
+    .select('id')
+    .eq('source_url', newPins[0].source_url)
+    .maybeSingle()
+  if (firstPinError) throw new Error(`Enlace al pin: ${firstPinError.message}`)
+
+  let appUrl = (process.env.APP_URL || '').trim().replace(/\/$/, '')
+  try {
+    const parsedUrl = new URL(appUrl.includes('://') ? appUrl : `https://${appUrl}`)
+    if (parsedUrl.hostname === 'localhost' || parsedUrl.hostname === '127.0.0.1') {
+      appUrl = ''
+    } else {
+      appUrl = parsedUrl.origin
+    }
+  } catch {
+    appUrl = ''
+  }
+  const pinLink = appUrl && firstPin?.id ? `${appUrl}/?pin=${encodeURIComponent(firstPin.id)}` : appUrl
   const first = newPins[0]?.title ? `\nEl ultimo: "${String(newPins[0].title).slice(0, 90)}"` : ''
   const plural = newPins.length === 1 ? 'pin nuevo' : 'pines nuevos'
-  const message = `💌 Hay ${newPins.length} ${plural} en Nuestro Tablon.${first}${appUrl ? `\n\n${appUrl}` : ''}`
+  const boardName = `Board ${profileNames.Novia} y ${profileNames.Novio} 🌻🐸❤️`
+  const message = `Hay ${newPins.length} ${plural} en ${boardName}.${first}${pinLink ? `\n\n${pinLink}` : ''}`
   const sent = await sendTelegram(message)
   console.log(sent ? 'Aviso enviado por Telegram.' : 'Telegram no configurado (o fallo el envio).')
 }
@@ -339,12 +369,19 @@ async function autoScrollAndCollect(page, maxPins) {
             const img = anchor.querySelector('img')
             const video = anchor.querySelector('video')
             const source = anchor.querySelector('video source')
+            const videoUrl = [
+              source ? source.src : null,
+              video ? video.getAttribute('src') : null,
+              video ? video.currentSrc : null,
+              video ? video.src : null,
+            ]
+              .find((url) => typeof url === 'string' && /^https?:\/\//i.test(url)) || null
             collected.set(id, {
               id,
               url: `https://www.pinterest.com/pin/${id}/`,
               image: img ? bestImage(img) : null,
               alt: img ? img.alt || null : null,
-              video: video ? video.currentSrc || video.src || null : source ? source.src || null : null,
+              video: videoUrl,
             })
           }
 
@@ -360,7 +397,7 @@ async function autoScrollAndCollect(page, maxPins) {
             window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 300
           const timedOut = Date.now() - started > timeoutMs
 
-          if (collected.size >= target || (reachedEnd && stableTicks >= 6) || stableTicks >= 15 || timedOut) {
+          if (collected.size >= target || (reachedEnd && stableTicks >= 10) || timedOut) {
             clearInterval(timer)
             resolve()
           }
@@ -369,7 +406,7 @@ async function autoScrollAndCollect(page, maxPins) {
 
       return Array.from(collected.values())
     },
-    { target: maxPins, timeoutMs: 120_000 },
+    { target: maxPins, timeoutMs: 300_000 },
   )
 }
 

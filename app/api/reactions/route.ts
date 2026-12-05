@@ -22,7 +22,7 @@ export async function POST(req: Request) {
   const pinId = typeof body.pinId === 'string' ? body.pinId.trim() : ''
   if (!pinId) return NextResponse.json({ error: 'Falta el pin' }, { status: 400 })
   if (!isRole(body.author)) {
-    return NextResponse.json({ error: 'El rol debe ser Novio o Novia' }, { status: 400 })
+    return NextResponse.json({ error: 'El perfil no es válido' }, { status: 400 })
   }
   if (!isReactionEmoji(body.emoji)) {
     return NextResponse.json({ error: 'La reacción no es válida' }, { status: 400 })
@@ -52,7 +52,7 @@ export async function DELETE(req: Request) {
   const pinId = typeof body.pinId === 'string' ? body.pinId.trim() : ''
   if (!pinId) return NextResponse.json({ error: 'Falta el pin' }, { status: 400 })
   if (!isRole(body.author)) {
-    return NextResponse.json({ error: 'El rol debe ser Novio o Novia' }, { status: 400 })
+    return NextResponse.json({ error: 'El perfil no es válido' }, { status: 400 })
   }
 
   try {

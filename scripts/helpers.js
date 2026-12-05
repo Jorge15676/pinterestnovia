@@ -40,7 +40,9 @@ function requireEnv(name) {
 
 function upgradeImage(url) {
   if (!url) return null
-  return url
+  const firstUrl = String(url).match(/https?:\/\/.*?(?=https?:\/\/|[\s"'<>]|$)/i)?.[0]
+  if (!firstUrl) return null
+  return firstUrl
     .replace('/vwebp/236x/', '/736x/')
     .replace('/vwebp/474x/', '/736x/')
     .replace('/236x/', '/736x/')

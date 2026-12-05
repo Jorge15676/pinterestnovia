@@ -1,5 +1,5 @@
 -- ============================================================
--- Nuestro Tablon - esquema para Supabase
+-- Board Covita y Jorge - esquema para Supabase
 -- Pega todo este archivo en: Supabase > SQL Editor > New query
 -- ============================================================
 
@@ -67,12 +67,26 @@ create table if not exists public.pin_reactions (
 create index if not exists pin_reactions_pin_id_idx on public.pin_reactions (pin_id);
 
 -- ------------------------------------------------------------
+-- Nombres editables compartidos para los dos perfiles
+-- ------------------------------------------------------------
+create table if not exists public.board_settings (
+  role text primary key check (role in ('Novio', 'Novia')),
+  display_name text not null check (char_length(display_name) between 1 and 24),
+  updated_at timestamptz not null default now()
+);
+
+insert into public.board_settings (role, display_name)
+values ('Novio', 'Jorge'), ('Novia', 'Covita')
+on conflict (role) do nothing;
+
+-- ------------------------------------------------------------
 -- Seguridad: todo se lee/escribe desde el servidor (service role),
 -- nunca directamente desde el navegador.
 -- ------------------------------------------------------------
 alter table public.pins enable row level security;
 alter table public.comments enable row level security;
 alter table public.pin_reactions enable row level security;
+alter table public.board_settings enable row level security;
 
 -- (Sin policies: el service role las ignora y el resto no puede tocar nada.)
 
@@ -85,3 +99,4 @@ grant usage on schema public to service_role;
 grant all privileges on table public.pins to service_role;
 grant all privileges on table public.comments to service_role;
 grant all privileges on table public.pin_reactions to service_role;
+grant all privileges on table public.board_settings to service_role;

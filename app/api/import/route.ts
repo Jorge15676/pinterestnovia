@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
-import { addPin, listPins } from '../../../lib/data'
+import { addPin, getRoleNames, listPins } from '../../../lib/data'
 import { appLink, sendTelegram } from '../../../lib/notify'
 import { fetchPinMetadata } from '../../../lib/pinterest'
-import { isRole } from '../../../lib/types'
+import { boardTitle, isRole } from '../../../lib/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -22,12 +22,13 @@ export async function POST(req: Request) {
   try {
     const metadata = await fetchPinMetadata(rawUrl)
     const existed = (await listPins()).some((pin) => pin.source_url === metadata.source_url)
+    const names = await getRoleNames()
     const pin = await addPin({ ...metadata, added_by: author })
 
     if (!existed && author === 'Novia') {
       const link = appLink(pin.id)
       await sendTelegram(
-        `Tu novia ha añadido un pin nuevo a Nuestro Tablon:\n${pin.title || metadata.source_url}${link ? `\n\n${link}` : ''}`,
+        `${names.Novia} ha añadido un pin a ${boardTitle(names)}:\n${pin.title || metadata.source_url}${link ? `\n\n${link}` : ''}`,
       )
     }
 

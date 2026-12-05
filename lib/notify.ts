@@ -26,7 +26,25 @@ export async function sendTelegram(text: string): Promise<TelegramResult> {
 }
 
 export function appLink(pinId?: string) {
-  const base = (process.env.APP_URL || '').trim().replace(/\/$/, '')
-  if (!base) return ''
-  return pinId ? `${base}/?pin=${encodeURIComponent(pinId)}` : base
+  const candidates = [
+    process.env.APP_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    process.env.VERCEL_URL,
+  ]
+
+  for (const candidate of candidates) {
+    const value = (candidate || '').trim()
+    if (!value) continue
+    try {
+      const url = new URL(value.includes('://') ? value : `https://${value}`)
+      if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') continue
+      const link = new URL('/', url.origin)
+      if (pinId) link.searchParams.set('pin', pinId)
+      return link.toString()
+    } catch {
+      continue
+    }
+  }
+
+  return ''
 }

@@ -4,12 +4,14 @@ import path from 'path'
 import rawPins from '../pins.json'
 import { upgradePinImage } from './images'
 import { cleanPinTexts } from './text'
-import type { Comment, Pin, PinReaction, ReactionEmoji, Role } from './types'
+import { DEFAULT_ROLE_NAMES } from './types'
+import type { Comment, Pin, PinReaction, ReactionEmoji, Role, RoleNames } from './types'
 
 type LocalDb = {
   pins: Pin[]
   comments: Comment[]
   reactions: PinReaction[]
+  roleNames: RoleNames
 }
 
 const DB_DIR = path.join(process.cwd(), 'data')
@@ -55,7 +57,7 @@ function seedPins(): Pin[] {
 }
 
 function emptyDb(): LocalDb {
-  return { pins: seedPins(), comments: [], reactions: [] }
+  return { pins: seedPins(), comments: [], reactions: [], roleNames: DEFAULT_ROLE_NAMES }
 }
 
 async function readDb(): Promise<LocalDb> {
@@ -67,6 +69,16 @@ async function readDb(): Promise<LocalDb> {
       pins: Array.isArray(parsed.pins) && parsed.pins.length > 0 ? parsed.pins : seedPins(),
       comments: Array.isArray(parsed.comments) ? parsed.comments : [],
       reactions: Array.isArray(parsed.reactions) ? parsed.reactions : [],
+      roleNames: {
+        Novio:
+          typeof parsed.roleNames?.Novio === 'string' && parsed.roleNames.Novio.trim()
+            ? parsed.roleNames.Novio.trim()
+            : DEFAULT_ROLE_NAMES.Novio,
+        Novia:
+          typeof parsed.roleNames?.Novia === 'string' && parsed.roleNames.Novia.trim()
+            ? parsed.roleNames.Novia.trim()
+            : DEFAULT_ROLE_NAMES.Novia,
+      },
     }
   } catch {
     memoryDb = emptyDb()
@@ -108,12 +120,18 @@ export async function localListPins(type?: string | null): Promise<Pin[]> {
   return db.pins
     .filter((pin) => !pin.is_deleted)
     .filter((pin) => (type ? pin.type === type : true))
-    .map((pin) => ({
-      ...pin,
-      ...cleanPinTexts(pin.title, pin.description),
-      comment_count: commentsByPin.get(pin.id) || 0,
-      reactions: reactionsByPin.get(pin.id) || [],
-    }))
+    .map((pin) => {
+      const imageUrl = upgradePinImage(pin.image_url)
+      const mediaUrl = pin.media_url === pin.image_url ? imageUrl : pin.media_url
+      return {
+        ...pin,
+        image_url: imageUrl,
+        media_url: mediaUrl,
+        ...cleanPinTexts(pin.title, pin.description),
+        comment_count: commentsByPin.get(pin.id) || 0,
+        reactions: reactionsByPin.get(pin.id) || [],
+      }
+    })
     .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
 }
 
@@ -211,6 +229,23 @@ export async function localRemovePinReaction(pinId: string, author: Role): Promi
       (reaction) => !(reaction.pin_id === pinId && reaction.author === author),
     )
     if (reactions.length !== db.reactions.length) await persist({ ...db, reactions })
+  })
+}
+
+export async function localGetRoleNames(): Promise<RoleNames> {
+  const db = await readDb()
+  return { ...db.roleNames }
+}
+
+export async function localSaveRoleNames(roleNames: RoleNames): Promise<RoleNames> {
+  return withLock(async () => {
+    const db = await readDb()
+    const saved = {
+      Novio: roleNames.Novio.trim(),
+      Novia: roleNames.Novia.trim(),
+    }
+    await persist({ ...db, roleNames: saved })
+    return saved
   })
 }
 

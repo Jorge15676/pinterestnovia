@@ -1,25 +1,33 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import CommentThread from './CommentThread'
-import { isVideoUrl } from '../lib/images'
-import type { Role } from '../lib/types'
+import { getPinVideoSource } from '../lib/images'
+import PinVideo from './PinVideo'
+import type { Role, RoleNames } from '../lib/types'
 
 export default function PinPanel({
   pin,
   role,
+  roleNames,
   onClose,
   onDeleted,
   fill,
 }: {
   pin: any | null
   role: Role
+  roleNames: RoleNames
   onClose: () => void
   onDeleted: (id: string) => void
   fill?: boolean
 }) {
   const [deleting, setDeleting] = useState(false)
+  const [imageBroken, setImageBroken] = useState(false)
   const { mutate } = useSWRConfig()
+
+  useEffect(() => {
+    setImageBroken(false)
+  }, [pin?.id, pin?.image_url, pin?.media_url])
 
   if (!pin) {
     return (
@@ -35,7 +43,7 @@ export default function PinPanel({
 
   const media = pin.media_url || pin.image_url || ''
   const poster = pin.image_url || media
-  const video = pin.type === 'video' && isVideoUrl(pin.media_url)
+  const videoSrc = getPinVideoSource(pin)
 
   async function deletePin() {
     const confirmed = window.confirm('¿Quitar este pin del tablón? Se ocultara para los dos.')
@@ -61,11 +69,7 @@ export default function PinPanel({
         fill ? 'h-full' : 'max-h-[calc(100vh-2rem)]'
       }`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-violet-500">Detalle del pin</p>
-          <p className="text-sm font-semibold text-slate-700">Comentarios de los dos</p>
-        </div>
+      <div className="flex items-center justify-end gap-2 border-b border-slate-100 px-4 py-3">
         <button
           type="button"
           onClick={onClose}
@@ -77,20 +81,35 @@ export default function PinPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="relative bg-slate-950/5">
-          {video ? (
-            <video
-              src={media}
-              poster={poster}
-              controls
-              playsInline
+          {videoSrc ? (
+            <PinVideo
+              src={videoSrc}
+              poster={pin.image_url}
+              pinUrl={pin.source_url}
               preload="metadata"
               className="max-h-[34vh] w-full bg-black object-contain"
             />
+          ) : imageBroken || !poster ? (
+            <div className="flex min-h-[220px] max-h-[34vh] flex-col items-center justify-center gap-3 bg-gradient-to-br from-violet-100 via-rose-50 to-sky-100 p-6 text-center">
+              <span className="text-sm font-semibold text-slate-600">{pin.title || 'Pin de Pinterest'}</span>
+              <span className="text-xs text-slate-500">La imagen no está disponible</span>
+              {pin.source_url ? (
+                <a
+                  href={pin.source_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 shadow-sm transition hover:bg-violet-50"
+                >
+                  Abrir en Pinterest
+                </a>
+              ) : null}
+            </div>
           ) : (
             <img
               src={poster}
               alt={pin.title || 'Pin de Pinterest'}
               referrerPolicy="no-referrer"
+              onError={() => setImageBroken(true)}
               className="max-h-[34vh] w-full object-contain"
             />
           )}
@@ -106,7 +125,7 @@ export default function PinPanel({
                 rel="noreferrer"
                 className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-violet-300 hover:text-violet-700"
               >
-                Ver en Pinterest
+                {pin.type === 'video' ? 'Ver vídeo en Pinterest' : 'Ver en Pinterest'}
               </a>
             ) : null}
             <button
@@ -117,15 +136,12 @@ export default function PinPanel({
             >
               {deleting ? 'Quitando...' : 'Quitar pin'}
             </button>
-            {pin.added_by ? (
-              <span className="text-[11px] text-slate-400">Añadido por {pin.added_by}</span>
-            ) : null}
           </div>
         </div>
 
         <section className="px-4 py-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-800">Comentarios</h3>
-          <CommentThread pinId={pin.id} role={role} />
+          <CommentThread pinId={pin.id} role={role} roleNames={roleNames} />
         </section>
       </div>
     </div>

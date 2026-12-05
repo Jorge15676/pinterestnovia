@@ -1,16 +1,20 @@
 import { getSupabaseAdmin, hasSupabaseConfig } from './supabaseAdmin'
+import { upgradePinImage } from './images'
 import {
   localAddComment,
   localAddPin,
   localCounts,
   localDeletePin,
+  localGetRoleNames,
   localListComments,
   localListPins,
   localPinExists,
   localRemovePinReaction,
+  localSaveRoleNames,
   localSavePinReaction,
 } from './localStore'
-import type { Comment, Pin, PinReaction, ReactionEmoji, Role } from './types'
+import { DEFAULT_ROLE_NAMES, ROLES } from './types'
+import type { Comment, Pin, PinReaction, ReactionEmoji, Role, RoleNames } from './types'
 import { cleanPinTexts } from './text'
 
 type Backend = 'supabase' | 'local'
@@ -46,8 +50,12 @@ function canFallback() {
 function mapPin(row: any): Pin {
   const cleaned = cleanPinTexts(row?.title, row?.description)
   const { raw_data, comments, pin_reactions, ...pin } = row || {}
+  const imageUrl = upgradePinImage(pin.image_url)
+  const mediaUrl = pin.media_url === pin.image_url ? imageUrl : pin.media_url
   return {
     ...pin,
+    image_url: imageUrl,
+    media_url: mediaUrl,
     ...cleaned,
     comment_count: Array.isArray(comments) ? Number(comments[0]?.count || 0) : row?.comment_count || 0,
   }
@@ -211,6 +219,48 @@ export async function removePinReaction(pinId: string, author: Role): Promise<vo
     }
   }
   await localRemovePinReaction(pinId, author)
+}
+
+export async function getRoleNames(): Promise<RoleNames> {
+  if (supabaseAvailable()) {
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from('board_settings')
+        .select('role, display_name')
+      if (error) throw new Error(error.message)
+
+      const names = { ...DEFAULT_ROLE_NAMES }
+      for (const row of data || []) {
+        if (row.role === 'Novio' || row.role === 'Novia') names[row.role] = row.display_name
+      }
+      return names
+    } catch (error) {
+      markSupabaseDown(error)
+      if (!canFallback()) throw error
+    }
+  }
+  return localGetRoleNames()
+}
+
+export async function saveRoleNames(roleNames: RoleNames): Promise<RoleNames> {
+  if (supabaseAvailable()) {
+    try {
+      const { error } = await getSupabaseAdmin().from('board_settings').upsert(
+        ROLES.map((role) => ({
+          role,
+          display_name: roleNames[role],
+          updated_at: new Date().toISOString(),
+        })),
+        { onConflict: 'role' },
+      )
+      if (error) throw new Error(error.message)
+      return roleNames
+    } catch (error) {
+      markSupabaseDown(error)
+      if (!canFallback()) throw error
+    }
+  }
+  return localSaveRoleNames(roleNames)
 }
 
 export async function pinExists(pinId: string): Promise<boolean> {

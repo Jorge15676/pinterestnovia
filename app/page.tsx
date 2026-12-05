@@ -1,11 +1,12 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import Header from '../components/Header'
 import MasonryGrid from '../components/MasonryGrid'
 import PinPanel from '../components/PinPanel'
 import RoleGate from '../components/RoleGate'
-import { isRole, Role, ReactionEmoji } from '../lib/types'
+import { boardTitle, DEFAULT_ROLE_NAMES, isRole } from '../lib/types'
+import type { ReactionEmoji, Role, RoleNames } from '../lib/types'
 
 const fetcher = async (url: string) => {
   const response = await fetch(url)
@@ -20,6 +21,7 @@ export default function Page() {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
   const [syncing, setSyncing] = useState(false)
   const [syncMessage, setSyncMessage] = useState('')
+  const initialPinResolved = useRef(false)
 
   const { data, isLoading, mutate: mutatePins } = useSWR('/api/pins', fetcher, {
     refreshInterval: 15_000,
@@ -29,13 +31,28 @@ export default function Page() {
     refreshInterval: 30_000,
     revalidateOnFocus: true,
   })
+  const { data: settings, mutate: mutateRoleNames } = useSWR('/api/settings', fetcher, {
+    refreshInterval: 5000,
+    revalidateOnFocus: true,
+  })
 
-  const pins = useMemo(() => (Array.isArray(data?.pins) ? data.pins : []), [data])
+  const pins = useMemo(() => {
+    if (!Array.isArray(data?.pins)) return []
+    return [...data.pins].sort((first, second) => {
+      const firstDate = Date.parse(first.created_at || '')
+      const secondDate = Date.parse(second.created_at || '')
+      return (Number.isFinite(secondDate) ? secondDate : 0) - (Number.isFinite(firstDate) ? firstDate : 0)
+    })
+  }, [data])
+  const roleNames: RoleNames = settings?.names || DEFAULT_ROLE_NAMES
   const selectedPin = useMemo(
     () => pins.find((pin: any) => pin.id === selectedId) || null,
     [pins, selectedId],
   )
-  const commentCount = (status?.counts?.comments || 0) as number
+
+  useEffect(() => {
+    document.title = boardTitle(roleNames)
+  }, [roleNames])
 
   useEffect(() => {
     const stored = window.localStorage.getItem('spouseRole')
@@ -45,12 +62,18 @@ export default function Page() {
   }, [])
 
   useEffect(() => {
-    if (selectedId || pins.length === 0) return
+    if (initialPinResolved.current || pins.length === 0) return
+    initialPinResolved.current = true
     const params = new URLSearchParams(window.location.search)
     const fromUrl = params.get('pin')
     const match = fromUrl ? pins.find((pin: any) => pin.id === fromUrl) : null
-    setSelectedId(match?.id || pins[0].id)
-  }, [pins, selectedId])
+    if (match) {
+      setSelectedId(match.id)
+      setMobilePanelOpen(true)
+    } else {
+      setSelectedId(pins[0].id)
+    }
+  }, [pins])
 
   function chooseRole(nextRole: Role) {
     setRole(nextRole)
@@ -82,6 +105,17 @@ export default function Page() {
     await mutatePins()
   }
 
+  async function saveNames(names: RoleNames) {
+    const response = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ names }),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(body.error || 'No se pudieron guardar los nombres.')
+    await mutateRoleNames()
+  }
+
   async function syncNow() {
     setSyncing(true)
     setSyncMessage('')
@@ -104,11 +138,13 @@ export default function Page() {
 
   return (
     <main className="pb-10">
-      <RoleGate role={role} onSelect={chooseRole} />
+      <RoleGate role={role} roleNames={roleNames} onSelect={chooseRole} />
 
       <Header
         role={role}
+        roleNames={roleNames}
         onChangeRole={chooseRole}
+        onSaveNames={saveNames}
         status={status}
         onSync={syncNow}
         syncing={syncing}
@@ -131,8 +167,7 @@ export default function Page() {
           </div>
           <h2 className="text-lg font-semibold text-slate-800">Todavía no hay pines</h2>
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-            Pulsa <strong>Sincronizar tablero</strong> para traer los pines de Pinterest, o anade uno a mano con el
-            botón <strong>Añadir un pin</strong>.
+            Pulsa <strong>Sincronizar tablero</strong> para traer pines nuevos o añade uno con su enlace.
           </p>
         </div>
       ) : null}
@@ -144,6 +179,7 @@ export default function Page() {
               items={pins}
               selectedId={selectedId}
               role={role || 'Novio'}
+              roleNames={roleNames}
               onSelect={selectPin}
               onReact={changeReaction}
             />
@@ -153,6 +189,7 @@ export default function Page() {
             <PinPanel
               pin={selectedPin}
               role={role || 'Novio'}
+              roleNames={roleNames}
               onClose={closePanel}
               onDeleted={closePanel}
             />
@@ -167,6 +204,7 @@ export default function Page() {
               fill
               pin={selectedPin}
               role={role || 'Novio'}
+              roleNames={roleNames}
               onClose={closePanel}
               onDeleted={closePanel}
             />
@@ -175,9 +213,9 @@ export default function Page() {
       ) : null}
 
       <footer className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-400">
-        <span>{commentCount} comentarios nuestros</span>
-        <span aria-hidden>·</span>
-        <span>Hecho con cariño</span>
+        <span>
+          {'si lees esto, que sepas que te amo muchísimo y eres la mejor novia que podría pedir en mil vidas ranita, gracias por ser mi pareja cangreja, gatito y mil animales más que nos quedan por descubrir en pareja, te amo persona favorita.<3'}
+        </span>
       </footer>
     </main>
   )
