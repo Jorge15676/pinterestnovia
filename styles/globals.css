@@ -6,8 +6,9 @@
   color-scheme: light;
 }
 
-html, body, #__next {
-  height: 100%;
+html,
+body {
+  min-height: 100%;
 }
 
 body {
@@ -38,4 +39,19 @@ body {
 
 .card-glow {
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #c7d2fe transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #c7d2fe;
+  border-radius: 9999px;
 }

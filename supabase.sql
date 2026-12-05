@@ -1,8 +1,15 @@
--- Supabase schema for private pins app
--- Run this in Supabase SQL editor
+-- ============================================================
+-- Nuestro Tablon - esquema para Supabase
+-- Pega todo este archivo en: Supabase > SQL Editor > New query
+-- ============================================================
 
-create table if not exists pins (
-  id uuid default gen_random_uuid() primary key,
+create extension if not exists pgcrypto;
+
+-- ------------------------------------------------------------
+-- Pines
+-- ------------------------------------------------------------
+create table if not exists public.pins (
+  id uuid primary key default gen_random_uuid(),
   title text,
   description text,
   duration text,
@@ -11,24 +18,70 @@ create table if not exists pins (
   source_url text,
   board_url text,
   raw_data jsonb,
-  type text default 'image',
-  is_deleted boolean default false,
+  type text not null default 'image',
+  added_by text,
+  is_deleted boolean not null default false,
   deleted_at timestamptz,
-  created_at timestamptz default now()
+  created_at timestamptz not null default now()
 );
 
-create table if not exists comments (
-  id uuid default gen_random_uuid() primary key,
-  pin_id uuid references pins(id) on delete cascade,
-  content text,
-  author text,
-  author_team text,
-  created_at timestamptz default now()
+-- Columnas que pueden faltar si la tabla ya existia de una version anterior
+alter table public.pins add column if not exists added_by text;
+alter table public.pins add column if not exists is_deleted boolean not null default false;
+alter table public.pins add column if not exists deleted_at timestamptz;
+
+-- source_url unico para poder hacer upsert sin duplicar pines
+create unique index if not exists pins_source_url_key on public.pins (source_url);
+create index if not exists pins_created_at_idx on public.pins (created_at desc);
+create index if not exists pins_type_idx on public.pins (type);
+
+-- ------------------------------------------------------------
+-- Comentarios (con respuestas anidadas)
+-- ------------------------------------------------------------
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  pin_id uuid not null references public.pins(id) on delete cascade,
+  parent_id uuid references public.comments(id) on delete cascade,
+  content text not null,
+  author text not null,
+  created_at timestamptz not null default now()
 );
 
-create table if not exists hidden_pins (
-  id uuid default gen_random_uuid() primary key,
-  source_url text unique,
-  pin_id uuid,
-  created_at timestamptz default now()
+alter table public.comments add column if not exists parent_id uuid references public.comments(id) on delete cascade;
+
+create index if not exists comments_pin_id_idx on public.comments (pin_id);
+create index if not exists comments_created_at_idx on public.comments (created_at asc);
+
+-- ------------------------------------------------------------
+-- Reacciones por pin: una reaccion por persona y pin
+-- ------------------------------------------------------------
+create table if not exists public.pin_reactions (
+  id uuid primary key default gen_random_uuid(),
+  pin_id uuid not null references public.pins(id) on delete cascade,
+  author text not null check (author in ('Novio', 'Novia')),
+  emoji text not null,
+  created_at timestamptz not null default now(),
+  unique (pin_id, author)
 );
+
+create index if not exists pin_reactions_pin_id_idx on public.pin_reactions (pin_id);
+
+-- ------------------------------------------------------------
+-- Seguridad: todo se lee/escribe desde el servidor (service role),
+-- nunca directamente desde el navegador.
+-- ------------------------------------------------------------
+alter table public.pins enable row level security;
+alter table public.comments enable row level security;
+alter table public.pin_reactions enable row level security;
+
+-- (Sin policies: el service role las ignora y el resto no puede tocar nada.)
+
+-- ------------------------------------------------------------
+-- Permisos para el rol que usa la app desde el servidor.
+-- Si al importar ves "permission denied for table pins", ejecuta
+-- estas tres lineas en el SQL Editor.
+-- ------------------------------------------------------------
+grant usage on schema public to service_role;
+grant all privileges on table public.pins to service_role;
+grant all privileges on table public.comments to service_role;
+grant all privileges on table public.pin_reactions to service_role;

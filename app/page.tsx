@@ -1,54 +1,184 @@
-"use client"
+'use client'
+import { useEffect, useMemo, useState } from 'react'
 import useSWR from 'swr'
-import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Header from '../components/Header'
 import MasonryGrid from '../components/MasonryGrid'
-import ImportForm from '../components/ImportForm'
-import SpousePrompt from '../components/SpousePrompt'
+import PinPanel from '../components/PinPanel'
+import RoleGate from '../components/RoleGate'
+import { isRole, Role, ReactionEmoji } from '../lib/types'
 
-const fetcher = (url: string) => fetch(url).then(r => r.json())
+const fetcher = async (url: string) => {
+  const response = await fetch(url)
+  const body = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(body.error || 'No se pudo cargar')
+  return body
+}
 
 export default function Page() {
-  const [role, setRole] = useState('')
-  const [hiddenPins, setHiddenPins] = useState<string[]>([])
-  const { data } = useSWR('/api/pins', fetcher, { refreshInterval: 15000 })
-  const pins = data?.pins || []
+  const [role, setRole] = useState<Role | ''>('')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [syncMessage, setSyncMessage] = useState('')
+
+  const { data, isLoading, mutate: mutatePins } = useSWR('/api/pins', fetcher, {
+    refreshInterval: 15_000,
+    revalidateOnFocus: true,
+  })
+  const { data: status, mutate: mutateStatus } = useSWR('/api/status', fetcher, {
+    refreshInterval: 30_000,
+    revalidateOnFocus: true,
+  })
+
+  const pins = useMemo(() => (Array.isArray(data?.pins) ? data.pins : []), [data])
+  const selectedPin = useMemo(
+    () => pins.find((pin: any) => pin.id === selectedId) || null,
+    [pins, selectedId],
+  )
+  const commentCount = (status?.counts?.comments || 0) as number
 
   useEffect(() => {
-    const loadHidden = () => {
-      try {
-        setHiddenPins(JSON.parse(window.localStorage.getItem('hiddenPins') || '[]'))
-      } catch {
-        setHiddenPins([])
-      }
-    }
-
-    loadHidden()
-    window.addEventListener('hiddenPinsChanged', loadHidden)
-    return () => window.removeEventListener('hiddenPinsChanged', loadHidden)
+    const stored = window.localStorage.getItem('spouseRole')
+    if (stored === 'Esposa') setRole('Novia')
+    else if (stored === 'Marido') setRole('Novio')
+    else if (isRole(stored)) setRole(stored)
   }, [])
 
-  const visiblePins = pins.filter((pin: any) => !hiddenPins.includes(pin.source_url || pin.id))
+  useEffect(() => {
+    if (selectedId || pins.length === 0) return
+    const params = new URLSearchParams(window.location.search)
+    const fromUrl = params.get('pin')
+    const match = fromUrl ? pins.find((pin: any) => pin.id === fromUrl) : null
+    setSelectedId(match?.id || pins[0].id)
+  }, [pins, selectedId])
+
+  function chooseRole(nextRole: Role) {
+    setRole(nextRole)
+    window.localStorage.setItem('spouseRole', nextRole)
+  }
+
+  function selectPin(pin: any) {
+    setSelectedId(pin.id)
+    setMobilePanelOpen(true)
+  }
+
+  function closePanel() {
+    setMobilePanelOpen(false)
+    setSelectedId(null)
+  }
+
+  async function refresh() {
+    await Promise.all([mutatePins(), mutateStatus()])
+  }
+
+  async function changeReaction(pinId: string, emoji: ReactionEmoji | null) {
+    const response = await fetch('/api/reactions', {
+      method: emoji ? 'POST' : 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinId, author: role || 'Novio', ...(emoji ? { emoji } : {}) }),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(body.error || 'No se pudo actualizar la reacción.')
+    await mutatePins()
+  }
+
+  async function syncNow() {
+    setSyncing(true)
+    setSyncMessage('')
+    try {
+      const response = await fetch('/api/sync', { method: 'POST' })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok || body.ok === false) {
+        setSyncMessage(body.error || body.message || 'No se pudo lanzar la sincronizacion.')
+        return
+      }
+      setSyncMessage(body.message || 'Sincronización lanzada. Los pines nuevos apareceran en 1-2 minutos.')
+      window.setTimeout(refresh, 25_000)
+      window.setTimeout(refresh, 70_000)
+    } catch {
+      setSyncMessage('No se pudo conectar con el servidor.')
+    } finally {
+      setSyncing(false)
+    }
+  }
 
   return (
-    <main className="pb-8">
-      <SpousePrompt onSelect={setRole} />
+    <main className="pb-10">
+      <RoleGate role={role} onSelect={chooseRole} />
 
-      <header className="mb-6 rounded-3xl border border-white/70 bg-white/70 p-4 shadow-sm backdrop-blur-sm sm:flex sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-violet-600">Galería privada</p>
-          <h1 className="text-3xl font-semibold text-slate-800">Nuestro Tablón</h1>
-          <p className="mt-1 text-sm text-slate-600">Todo el contenido importado desde Pinterest, con comentarios y videos separados por tipo.</p>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3 sm:mt-0">
-          <Link href="/videos" className="rounded-full border border-violet-200 bg-violet-50 px-4 py-2 text-sm font-semibold text-violet-700 transition hover:bg-violet-100">
-            Ver videos
-          </Link>
-          <ImportForm />
-        </div>
-      </header>
+      <Header
+        role={role}
+        onChangeRole={chooseRole}
+        status={status}
+        onSync={syncNow}
+        syncing={syncing}
+        syncMessage={syncMessage}
+        onRefresh={refresh}
+      />
 
-      <MasonryGrid items={visiblePins} />
+      {isLoading && pins.length === 0 ? (
+        <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="h-64 animate-pulse rounded-2xl bg-white/70" />
+          ))}
+        </div>
+      ) : null}
+
+      {!isLoading && pins.length === 0 ? (
+        <div className="mt-5 rounded-[2rem] border border-dashed border-slate-200 bg-white/70 px-6 py-16 text-center">
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-violet-100 text-2xl">
+            📌
+          </div>
+          <h2 className="text-lg font-semibold text-slate-800">Todavía no hay pines</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+            Pulsa <strong>Sincronizar tablero</strong> para traer los pines de Pinterest, o anade uno a mano con el
+            botón <strong>Añadir un pin</strong>.
+          </p>
+        </div>
+      ) : null}
+
+      {pins.length > 0 ? (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
+          <section aria-label="Galería de pines">
+            <MasonryGrid
+              items={pins}
+              selectedId={selectedId}
+              role={role || 'Novio'}
+              onSelect={selectPin}
+              onReact={changeReaction}
+            />
+          </section>
+
+          <aside className="hidden lg:sticky lg:top-4 lg:block lg:self-start">
+            <PinPanel
+              pin={selectedPin}
+              role={role || 'Novio'}
+              onClose={closePanel}
+              onDeleted={closePanel}
+            />
+          </aside>
+        </div>
+      ) : null}
+
+      {mobilePanelOpen && selectedPin ? (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 p-2 backdrop-blur-sm lg:hidden">
+          <div className="mx-auto h-full max-w-lg">
+            <PinPanel
+              fill
+              pin={selectedPin}
+              role={role || 'Novio'}
+              onClose={closePanel}
+              onDeleted={closePanel}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <footer className="mt-8 flex items-center justify-center gap-2 text-xs text-slate-400">
+        <span>{commentCount} comentarios nuestros</span>
+        <span aria-hidden>·</span>
+        <span>Hecho con cariño</span>
+      </footer>
     </main>
   )
 }

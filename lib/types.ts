@@ -1,0 +1,49 @@
+export type Role = 'Novio' | 'Novia'
+
+export const REACTION_EMOJIS = ['❤️', '😍', '😂', '🥹', '🔥', '👍'] as const
+
+export type ReactionEmoji = (typeof REACTION_EMOJIS)[number]
+
+export type Pin = {
+  id: string
+  title?: string | null
+  description?: string | null
+  duration?: string | null
+  image_url?: string | null
+  media_url?: string | null
+  source_url?: string | null
+  board_url?: string | null
+  type?: string | null
+  added_by?: string | null
+  is_deleted?: boolean
+  created_at?: string
+  comment_count?: number
+  reactions?: PinReaction[]
+}
+
+export type PinReaction = {
+  id: string
+  pin_id: string
+  author: Role
+  emoji: ReactionEmoji
+  created_at: string
+}
+
+export type Comment = {
+  id: string
+  pin_id: string
+  parent_id?: string | null
+  content: string
+  author: string
+  created_at: string
+}
+
+export const ROLES: Role[] = ['Novio', 'Novia']
+
+export function isRole(value: unknown): value is Role {
+  return value === 'Novio' || value === 'Novia'
+}
+
+export function isReactionEmoji(value: unknown): value is ReactionEmoji {
+  return typeof value === 'string' && REACTION_EMOJIS.some((emoji) => emoji === value)
+}

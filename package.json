@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "import-pins": "node ./scripts/importPins.js"
+    "typecheck": "tsc --noEmit",
+    "seed": "node scripts/seedPins.js",
+    "sync": "node scripts/syncBoard.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.0.0",

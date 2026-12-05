@@ -1,57 +1,65 @@
 import { NextResponse } from 'next/server'
-import { supabaseServer } from '../../../lib/supabaseClient'
+import { addComment, listComments } from '../../../lib/data'
+import { appLink, sendTelegram } from '../../../lib/notify'
+import { isRole } from '../../../lib/types'
+
+export const dynamic = 'force-dynamic'
+export const runtime = 'nodejs'
 
 export async function GET(req: Request) {
   const url = new URL(req.url)
   const pinId = url.searchParams.get('pinId')
   if (!pinId) return NextResponse.json({ comments: [] })
-  const sb = supabaseServer()
-  const { data, error } = await sb.from('comments').select('*').eq('pin_id', pinId).order('created_at', { ascending: true })
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  return NextResponse.json({ comments: data })
+  try {
+    const comments = await listComments(pinId)
+    return NextResponse.json({ comments })
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'No se pudieron cargar los comentarios' },
+      { status: 500 },
+    )
+  }
 }
 
 export async function POST(req: Request) {
-  const body = await req.json()
-  const { pinId, content, author, author_team } = body
-  if (!pinId || !content) return NextResponse.json({ error: 'invalid' }, { status: 400 })
-
-  const sb = supabaseServer()
-  const commentPayload: any = {
-    pin_id: pinId,
-    content,
+  let body: any
+  try {
+    body = await req.json()
+  } catch {
+    return NextResponse.json({ error: 'Peticion invalida' }, { status: 400 })
   }
 
-  if (author) commentPayload.author = author
-  if (author_team) commentPayload.author_team = author_team
+  const pinId = typeof body?.pinId === 'string' ? body.pinId : ''
+  const content = typeof body?.content === 'string' ? body.content.trim() : ''
+  const author = isRole(body?.author) ? body.author : 'Novio'
+  let parentId = typeof body?.parentId === 'string' && body.parentId ? body.parentId : null
 
-  const candidates: any[] = [
-    { ...commentPayload },
-    { pin_id: pinId, content, author_team },
-    { pin_id: pinId, content, author },
-    { pin_id: pinId, content },
-  ]
+  if (!pinId) return NextResponse.json({ error: 'Falta el pin' }, { status: 400 })
+  if (!content) return NextResponse.json({ error: 'El comentario está vacío' }, { status: 400 })
+  if (content.length > 3000) {
+    return NextResponse.json({ error: 'El comentario es demasiado largo' }, { status: 400 })
+  }
 
-  let result: any = null
-  let usedPayload: any = null
-
-  for (const payload of candidates) {
-    const cleanedPayload = Object.fromEntries(
-      Object.entries(payload).filter(([, value]) => value !== undefined && value !== null && value !== '')
-    )
-
-    result = await sb.from('comments').insert([cleanedPayload])
-    usedPayload = cleanedPayload
-
-    if (!result.error) break
-
-    if (!/column/i.test(result.error.message)) {
-      break
+  try {
+    if (parentId) {
+      const comments = await listComments(pinId)
+      if (!comments.some((comment) => comment.id === parentId)) parentId = null
     }
+
+    const comment = await addComment({ pinId, content, author, parentId })
+
+    if (author === 'Novia') {
+      const link = appLink(pinId)
+      await sendTelegram(
+        `Nueva respuesta de tu novia en Nuestro Tablon:\n"${content.slice(0, 180)}"${link ? `\n\n${link}` : ''}`,
+      )
+    }
+
+    return NextResponse.json({ comment })
+  } catch (error) {
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : 'No se pudo guardar el comentario' },
+      { status: 500 },
+    )
   }
-
-  if (result.error) return NextResponse.json({ error: result.error.message }, { status: 500 })
-
-  const comment = result.data && Array.isArray(result.data) && result.data[0] ? result.data[0] : usedPayload
-  return NextResponse.json({ comment })
 }
