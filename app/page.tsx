@@ -39,6 +39,15 @@ export default function Page() {
   const pins = useMemo(() => {
     if (!Array.isArray(data?.pins)) return []
     return [...data.pins].sort((first, second) => {
+      const firstPosition = first.board_position
+      const secondPosition = second.board_position
+      const firstHasPosition = Number.isInteger(firstPosition)
+      const secondHasPosition = Number.isInteger(secondPosition)
+      if (firstHasPosition && secondHasPosition && firstPosition !== secondPosition) {
+        return firstPosition - secondPosition
+      }
+      if (firstHasPosition !== secondHasPosition) return firstHasPosition ? -1 : 1
+
       const firstDate = Date.parse(first.created_at || '')
       const secondDate = Date.parse(second.created_at || '')
       return (Number.isFinite(secondDate) ? secondDate : 0) - (Number.isFinite(firstDate) ? firstDate : 0)

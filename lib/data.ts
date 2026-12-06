@@ -50,10 +50,14 @@ function canFallback() {
 function mapPin(row: any): Pin {
   const cleaned = cleanPinTexts(row?.title, row?.description)
   const { raw_data, comments, pin_reactions, ...pin } = row || {}
+  const boardPosition = Number.isInteger(raw_data?.board_position)
+    ? Number(raw_data.board_position)
+    : undefined
   const imageUrl = upgradePinImage(pin.image_url)
   const mediaUrl = pin.media_url === pin.image_url ? imageUrl : pin.media_url
   return {
     ...pin,
+    board_position: boardPosition,
     image_url: imageUrl,
     media_url: mediaUrl,
     ...cleaned,
@@ -64,17 +68,33 @@ function mapPin(row: any): Pin {
 export async function listPins(type?: string | null): Promise<Pin[]> {
   if (supabaseAvailable()) {
     try {
-      let query = getSupabaseAdmin()
-        .from('pins')
-        .select('*, comments(count), pin_reactions(*)')
-        .eq('is_deleted', false)
-      if (type) query = query.eq('type', type)
-      const { data, error } = await query.order('created_at', { ascending: false })
-      if (error) throw new Error(error.message)
-      return (data || []).map((row) => ({
-        ...mapPin(row),
-        reactions: Array.isArray(row.pin_reactions) ? (row.pin_reactions as PinReaction[]) : [],
-      }))
+      const pageSize = 500
+      const pins: Pin[] = []
+      let from = 0
+
+      while (true) {
+        let query = getSupabaseAdmin()
+          .from('pins')
+          .select('*, comments(count), pin_reactions(*)')
+          .eq('is_deleted', false)
+        if (type) query = query.eq('type', type)
+        const { data, error } = await query
+          .order('created_at', { ascending: false })
+          .range(from, from + pageSize - 1)
+        if (error) throw new Error(error.message)
+
+        const rows = data || []
+        pins.push(
+          ...rows.map((row) => ({
+            ...mapPin(row),
+            reactions: Array.isArray(row.pin_reactions) ? (row.pin_reactions as PinReaction[]) : [],
+          })),
+        )
+        if (rows.length < pageSize) break
+        from += pageSize
+      }
+
+      return pins
     } catch (error) {
       markSupabaseDown(error)
       if (!canFallback()) throw error

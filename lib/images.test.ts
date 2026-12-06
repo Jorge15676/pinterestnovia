@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getPinVideoSource, isVideoUrl, upgradePinImage } from './images'
+import { getPinVideoSource, isVideoPin, isVideoUrl, upgradePinImage } from './images'
 
 describe('pin video sources', () => {
   it('recognizes direct video and HLS URLs, including query strings', () => {
@@ -42,5 +42,22 @@ describe('pin video sources', () => {
         media_url: 'https://cdn.example/poster.jpg',
       }),
     ).toBeNull()
+  })
+
+  it('recognizes video pins even when only their poster was saved', () => {
+    expect(
+      isVideoPin({
+        type: 'video',
+        image_url: 'https://cdn.example/poster.jpg',
+        media_url: 'https://cdn.example/poster.jpg',
+      }),
+    ).toBe(true)
+    expect(
+      isVideoPin({
+        type: 'image',
+        image_url: 'https://cdn.example/poster.jpg',
+        media_url: 'https://cdn.example/poster.jpg',
+      }),
+    ).toBe(false)
   })
 })

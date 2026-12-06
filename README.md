@@ -77,10 +77,11 @@ En el repositorio de GitHub: **Settings > Secrets and variables > Actions > New 
 
 El workflow [`sync-board.yml`](./.github/workflows/sync-board.yml) se ejecuta cada 30 minutos y tambien se puede
 lanzar a mano desde la pestana **Actions > Sincronizar tablero de Pinterest > Run workflow**.
-El límite de captura es de 1000 pines por ejecución, suficiente para importar el tablero actual de unos 635 pines.
-En la primera ejecución manual se añaden los pines que falten sin duplicar los ya guardados. `pins.json` solo es
-una copia inicial de respaldo; ejecutar `npm run seed` por sí solo no importa todo el tablero actual.
-Si el tablero supera los 1000 pines, sube `MAX_PINS` en este workflow. Las ejecuciones automáticas agregan pines
+El límite de captura es de 2000 pines por ejecución, suficiente para importar los 1432 pines actuales del tablero.
+La página consulta Supabase en páginas para poder mostrar más de 1000 pines. En la primera ejecución manual se
+añaden los pines que falten sin duplicar los ya guardados. `pins.json` solo es una copia inicial de respaldo;
+ejecutar `npm run seed` por sí solo no importa todo el tablero actual.
+Si el tablero supera los 2000 pines, sube `MAX_PINS` en este workflow. Las ejecuciones automáticas agregan pines
 nuevos; no borran de Supabase los que se quiten después de Pinterest.
 
 ### Si Pinterest pide captcha o verificacion

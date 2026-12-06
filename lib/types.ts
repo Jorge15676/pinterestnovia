@@ -31,6 +31,7 @@ export type Pin = {
   board_url?: string | null
   type?: string | null
   added_by?: string | null
+  board_position?: number
   is_deleted?: boolean
   created_at?: string
   comment_count?: number

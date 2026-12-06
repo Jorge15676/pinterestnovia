@@ -25,3 +25,11 @@ export function getPinVideoSource(pin: {
   if (isVideoUrl(source)) return source
   return pin.type === 'video' && source !== pin.image_url ? source : null
 }
+
+export function isVideoPin(pin: {
+  type?: string | null
+  media_url?: string | null
+  image_url?: string | null
+}) {
+  return pin.type === 'video' || Boolean(getPinVideoSource(pin))
+}

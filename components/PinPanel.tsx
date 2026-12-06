@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useSWRConfig } from 'swr'
 import CommentThread from './CommentThread'
-import { getPinVideoSource } from '../lib/images'
+import { getPinVideoSource, isVideoPin } from '../lib/images'
 import PinVideo from './PinVideo'
 import type { Role, RoleNames } from '../lib/types'
 
@@ -44,6 +44,7 @@ export default function PinPanel({
   const media = pin.media_url || pin.image_url || ''
   const poster = pin.image_url || media
   const videoSrc = getPinVideoSource(pin)
+  const isVideo = isVideoPin(pin)
 
   async function deletePin() {
     const confirmed = window.confirm('¿Quitar este pin del tablón? Se ocultara para los dos.')
@@ -113,6 +114,11 @@ export default function PinPanel({
               className="max-h-[34vh] w-full object-contain"
             />
           )}
+          {isVideo ? (
+            <span className="absolute left-3 top-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white">
+              Vídeo
+            </span>
+          ) : null}
         </div>
 
         <div className="border-b border-slate-100 px-4 py-4">
@@ -125,7 +131,7 @@ export default function PinPanel({
                 rel="noreferrer"
                 className="rounded-full border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-violet-300 hover:text-violet-700"
               >
-                {pin.type === 'video' ? 'Ver vídeo en Pinterest' : 'Ver en Pinterest'}
+                {isVideo ? 'Ver vídeo en Pinterest' : 'Ver en Pinterest'}
               </a>
             ) : null}
             <button

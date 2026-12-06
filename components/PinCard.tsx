@@ -1,8 +1,8 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useEffect, useRef, useState } from 'react'
-import { getPinVideoSource } from '../lib/images'
-import { QUICK_REACTION_EMOJIS } from '../lib/types'
+import { getPinVideoSource, isVideoPin } from '../lib/images'
+import { isRole, QUICK_REACTION_EMOJIS } from '../lib/types'
 import type { Pin, ReactionEmoji, Role, RoleNames } from '../lib/types'
 import PinVideo from './PinVideo'
 
@@ -24,17 +24,32 @@ export default function PinCard({
   onReact: (pinId: string, emoji: ReactionEmoji | null) => Promise<void>
 }) {
   const [broken, setBroken] = useState(false)
+  const [loadedImageSrc, setLoadedImageSrc] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [reactionError, setReactionError] = useState('')
   const pickerRef = useRef<HTMLDivElement>(null)
   const pickerToggleRef = useRef<HTMLButtonElement>(null)
   const src = pin.image_url || pin.media_url || ''
+  const imageLoaded = loadedImageSrc === src
+  const imageReady = broken || !src || imageLoaded
   const videoSrc = getPinVideoSource(pin)
-  const isVideo = pin.type === 'video' || Boolean(videoSrc)
+  const isVideo = isVideoPin(pin)
   const count = Number(pin.comment_count || 0)
   const reactions = pin.reactions || []
   const myReaction = reactions.find((reaction) => reaction.author === role)
+  const addedByName = isRole(pin.added_by) ? roleNames[pin.added_by] : null
+  const addedByBadge = addedByName ? (
+    <span
+      title={`Añadido por ${addedByName}`}
+      aria-label={`Añadido por ${addedByName}`}
+      className={`max-w-28 truncate rounded-full border border-white/70 px-2 py-1 text-[10px] font-semibold shadow-sm backdrop-blur-sm ${
+        pin.added_by === 'Novio' ? 'bg-sky-50/95 text-sky-800' : 'bg-rose-50/95 text-rose-800'
+      }`}
+    >
+      {addedByName}
+    </span>
+  ) : null
   const reactionBubbles = (
     <div
       className={`pointer-events-none absolute inset-x-2 ${isVideo ? 'bottom-12' : 'bottom-2'} z-20 flex items-end justify-between gap-2`}
@@ -127,9 +142,12 @@ export default function PinCard({
             pinUrl={pin.source_url}
             className="aspect-[4/5] w-full bg-black object-contain"
           />
-          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white">
-            Vídeo
-          </span>
+          <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1.5">
+            <span className="rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white">
+              Vídeo
+            </span>
+            {addedByBadge}
+          </div>
           <button
             type="button"
             onClick={() => onSelect?.(pin)}
@@ -154,33 +172,35 @@ export default function PinCard({
                 <span className="mt-2 text-xs text-slate-500">La imagen no está disponible</span>
               </div>
             ) : (
-              <img
-                src={src}
-                alt={pin.title || 'Pin de Pinterest'}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={() => setBroken(true)}
-                className="h-auto w-full object-cover transition duration-300 group-hover:scale-[1.01]"
-              />
+              <div className="relative w-full">
+                {!imageLoaded ? <div className="aspect-[4/5] animate-pulse bg-slate-200" /> : null}
+                <img
+                  src={src}
+                  alt={pin.title || 'Pin de Pinterest'}
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  onLoad={() => setLoadedImageSrc(src)}
+                  onError={() => setBroken(true)}
+                  className={`h-auto w-full object-cover transition duration-300 group-hover:scale-[1.01] ${
+                    imageLoaded ? 'relative' : 'absolute inset-0 opacity-0'
+                  }`}
+                />
+              </div>
             )}
 
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
+            {imageReady ? (
+              <>
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent opacity-0 transition group-hover:opacity-100" />
 
-            {reactionBubbles}
+                {reactionBubbles}
 
-            <div className="absolute left-2 top-2 flex gap-1.5">
-              {isVideo ? (
-                <span className="rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
-                  Vídeo
-                </span>
-              ) : null}
-            </div>
-
-            <div className="absolute bottom-2 left-1/2 z-30 -translate-x-1/2 opacity-0 transition group-hover:opacity-100">
-              <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-sm">
-                Comentar · {count}
-              </span>
-            </div>
+                <div className="absolute bottom-2 left-1/2 z-30 -translate-x-1/2 opacity-0 transition group-hover:opacity-100">
+                  <span className="rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-sm backdrop-blur-sm">
+                    Comentar · {count}
+                  </span>
+                </div>
+              </>
+            ) : null}
           </button>
           {!isVideo && (broken || !src) && pin.source_url ? (
             <a
@@ -204,8 +224,18 @@ export default function PinCard({
           ) : null}
         </div>
       )}
+      {isVideo || addedByBadge ? (
+        <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-1.5">
+          {isVideo ? (
+            <span className="rounded-full bg-black/60 px-2 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+              Vídeo
+            </span>
+          ) : null}
+          {addedByBadge}
+        </div>
+      ) : null}
 
-      <div className="space-y-2 px-2.5 py-2">
+      {imageReady || isVideo ? <div className="space-y-2 px-2.5 py-2">
         {reactions.length === 0 ? (
           <p className="flex min-h-7 items-center justify-center text-[11px] text-slate-400">Sin reacciones</p>
         ) : null}
@@ -276,7 +306,7 @@ export default function PinCard({
             {reactionError}
           </p>
         ) : null}
-      </div>
+      </div> : null}
     </article>
   )
 }
