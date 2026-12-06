@@ -38,6 +38,8 @@ export default function Header({
   const [draftNames, setDraftNames] = useState(roleNames)
   const [savingNames, setSavingNames] = useState(false)
   const [nameError, setNameError] = useState('')
+  const [shareLink, setShareLink] = useState('')
+  const [shareMessage, setShareMessage] = useState('')
 
   useEffect(() => {
     if (!editingNames) setDraftNames(roleNames)
@@ -63,6 +65,23 @@ export default function Header({
       setNameError(error instanceof Error ? error.message : 'No se pudieron guardar los nombres.')
     } finally {
       setSavingNames(false)
+    }
+  }
+
+  async function copyRoleLink(linkRole: Role) {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('pin')
+    url.searchParams.set('role', linkRole === 'Novia' ? 'covita' : 'jorge')
+    const link = url.toString()
+    setShareLink(link)
+    setShareMessage('')
+
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
+      await navigator.clipboard.writeText(link)
+      setShareMessage(`Enlace para ${roleNames[linkRole]} copiado.`)
+    } catch {
+      setShareMessage(`No se pudo copiar automáticamente. Mantén pulsado el enlace para copiarlo.`)
     }
   }
 
@@ -124,6 +143,20 @@ export default function Header({
               className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-violet-300 hover:text-violet-700"
             >
               {editingNames ? 'Cerrar nombres' : 'Cambiar nombres'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyRoleLink('Novia')}
+              className="rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+            >
+              Enlace para {roleNames.Novia}
+            </button>
+            <button
+              type="button"
+              onClick={() => void copyRoleLink('Novio')}
+              className="rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
+            >
+              Enlace para {roleNames.Novio}
             </button>
           </div>
 
@@ -202,6 +235,15 @@ export default function Header({
 
       {syncMessage ? (
         <p className="mt-3 rounded-xl bg-violet-50 px-3 py-2 text-xs text-violet-700">{syncMessage}</p>
+      ) : null}
+
+      {shareLink ? (
+        <p role="status" className="mt-3 break-all rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+          {shareMessage}{' '}
+          <a href={shareLink} className="font-semibold text-violet-700 underline">
+            {shareLink}
+          </a>
+        </p>
       ) : null}
 
       {isLocal ? (

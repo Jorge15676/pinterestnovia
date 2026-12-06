@@ -61,6 +61,13 @@ export function isRole(value: unknown): value is Role {
   return value === 'Novio' || value === 'Novia'
 }
 
+export function roleFromShareLink(value: string | null): Role | null {
+  const normalized = value?.toLowerCase()
+  if (normalized === 'jorge') return 'Novio'
+  if (normalized === 'covita') return 'Novia'
+  return null
+}
+
 export function isReactionEmoji(value: unknown): value is ReactionEmoji {
   if (typeof value !== 'string' || value.length > 32) return false
   const matches = value.match(emojiRegex())

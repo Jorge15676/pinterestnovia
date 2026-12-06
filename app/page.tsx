@@ -5,7 +5,7 @@ import Header from '../components/Header'
 import MasonryGrid from '../components/MasonryGrid'
 import PinPanel from '../components/PinPanel'
 import RoleGate from '../components/RoleGate'
-import { boardTitle, DEFAULT_ROLE_NAMES, isRole } from '../lib/types'
+import { boardTitle, DEFAULT_ROLE_NAMES, isRole, roleFromShareLink } from '../lib/types'
 import type { ReactionEmoji, Role, RoleNames } from '../lib/types'
 
 const fetcher = async (url: string) => {
@@ -64,6 +64,14 @@ export default function Page() {
   }, [roleNames])
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const linkedRole = roleFromShareLink(params.get('role'))
+    if (linkedRole) {
+      setRole(linkedRole)
+      window.localStorage.setItem('spouseRole', linkedRole)
+      return
+    }
+
     const stored = window.localStorage.getItem('spouseRole')
     if (stored === 'Esposa') setRole('Novia')
     else if (stored === 'Marido') setRole('Novio')
@@ -87,6 +95,14 @@ export default function Page() {
   function chooseRole(nextRole: Role) {
     setRole(nextRole)
     window.localStorage.setItem('spouseRole', nextRole)
+
+    const params = new URLSearchParams(window.location.search)
+    if (params.has('role')) {
+      params.delete('role')
+      const query = params.toString()
+      const nextUrl = `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`
+      window.history.replaceState(window.history.state, '', nextUrl)
+    }
   }
 
   function selectPin(pin: any) {
