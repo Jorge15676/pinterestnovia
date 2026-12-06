@@ -72,11 +72,34 @@ create index if not exists pin_reactions_pin_id_idx on public.pin_reactions (pin
 create table if not exists public.board_settings (
   role text primary key check (role in ('Novio', 'Novia')),
   display_name text not null check (char_length(display_name) between 1 and 24),
+  profile_color text,
   updated_at timestamptz not null default now()
 );
 
-insert into public.board_settings (role, display_name)
-values ('Novio', 'Jorge'), ('Novia', 'Covita')
+alter table public.board_settings add column if not exists profile_color text;
+update public.board_settings
+set profile_color = case role when 'Novia' then 'rose' else 'sky' end
+where profile_color is null;
+alter table public.board_settings alter column profile_color set default 'sky';
+alter table public.board_settings alter column profile_color set not null;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'board_settings_profile_color_check'
+      and conrelid = 'public.board_settings'::regclass
+  ) then
+    alter table public.board_settings
+      add constraint board_settings_profile_color_check
+      check (profile_color in ('sky', 'rose', 'violet', 'emerald', 'amber', 'cyan', 'fuchsia', 'orange'));
+  end if;
+end
+$$;
+
+insert into public.board_settings (role, display_name, profile_color)
+values ('Novio', 'Jorge', 'sky'), ('Novia', 'Covita', 'rose')
 on conflict (role) do nothing;
 
 -- ------------------------------------------------------------

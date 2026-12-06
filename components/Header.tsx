@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import ImportPinForm from './ImportPinForm'
 import { boardTitle } from '../lib/types'
+import { PROFILE_COLOR_OPTIONS, PROFILE_COLOR_STYLES } from '../lib/profileColors'
+import type { ProfileColor, RoleColors } from '../lib/profileColors'
 import type { Role, RoleNames } from '../lib/types'
 
 type Status = {
@@ -16,7 +18,9 @@ type Status = {
 export default function Header({
   role,
   roleNames,
+  roleColors,
   onChangeRole,
+  onChangeProfileColor,
   onSaveNames,
   status,
   onSync,
@@ -26,7 +30,9 @@ export default function Header({
 }: {
   role: Role | ''
   roleNames: RoleNames
+  roleColors: RoleColors
   onChangeRole: (role: Role) => void
+  onChangeProfileColor: (color: ProfileColor) => Promise<void>
   onSaveNames: (names: RoleNames) => Promise<void>
   status?: Status
   onSync: () => void
@@ -38,8 +44,8 @@ export default function Header({
   const [draftNames, setDraftNames] = useState(roleNames)
   const [savingNames, setSavingNames] = useState(false)
   const [nameError, setNameError] = useState('')
-  const [shareLink, setShareLink] = useState('')
-  const [shareMessage, setShareMessage] = useState('')
+  const [savingColor, setSavingColor] = useState(false)
+  const [colorError, setColorError] = useState('')
 
   useEffect(() => {
     if (!editingNames) setDraftNames(roleNames)
@@ -68,20 +74,15 @@ export default function Header({
     }
   }
 
-  async function copyRoleLink(linkRole: Role) {
-    const url = new URL(window.location.href)
-    url.searchParams.delete('pin')
-    url.searchParams.set('role', linkRole === 'Novia' ? 'covita' : 'jorge')
-    const link = url.toString()
-    setShareLink(link)
-    setShareMessage('')
-
+  async function saveProfileColor(color: ProfileColor) {
+    setSavingColor(true)
+    setColorError('')
     try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard API unavailable')
-      await navigator.clipboard.writeText(link)
-      setShareMessage(`Enlace para ${roleNames[linkRole]} copiado.`)
-    } catch {
-      setShareMessage(`No se pudo copiar automáticamente. Mantén pulsado el enlace para copiarlo.`)
+      await onChangeProfileColor(color)
+    } catch (error) {
+      setColorError(error instanceof Error ? error.message : 'No se pudo guardar el color.')
+    } finally {
+      setSavingColor(false)
     }
   }
 
@@ -118,7 +119,9 @@ export default function Header({
                 type="button"
                 onClick={() => onChangeRole('Novio')}
                 className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                  role === 'Novio' ? 'bg-sky-600 text-white' : 'text-slate-500 hover:bg-sky-50'
+                  role === 'Novio'
+                    ? PROFILE_COLOR_STYLES[roleColors.Novio].activeButton
+                    : PROFILE_COLOR_STYLES[roleColors.Novio].inactiveButton
                 }`}
               >
                 {roleNames.Novio}
@@ -127,7 +130,9 @@ export default function Header({
                 type="button"
                 onClick={() => onChangeRole('Novia')}
                 className={`rounded-full px-3 py-1.5 text-sm font-semibold transition ${
-                  role === 'Novia' ? 'bg-rose-600 text-white' : 'text-slate-500 hover:bg-rose-50'
+                  role === 'Novia'
+                    ? PROFILE_COLOR_STYLES[roleColors.Novia].activeButton
+                    : PROFILE_COLOR_STYLES[roleColors.Novia].inactiveButton
                 }`}
               >
                 {roleNames.Novia}
@@ -144,29 +149,41 @@ export default function Header({
             >
               {editingNames ? 'Cerrar nombres' : 'Cambiar nombres'}
             </button>
-            <button
-              type="button"
-              onClick={() => void copyRoleLink('Novia')}
-              className="rounded-full border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
-            >
-              Enlace para {roleNames.Novia}
-            </button>
-            <button
-              type="button"
-              onClick={() => void copyRoleLink('Novio')}
-              className="rounded-full border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition hover:bg-sky-100"
-            >
-              Enlace para {roleNames.Novio}
-            </button>
           </div>
+
+          {role ? (
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-100 bg-white/80 px-3 py-2">
+              <span className="text-xs font-medium text-slate-500">Color de {roleNames[role]}:</span>
+              {PROFILE_COLOR_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  disabled={savingColor}
+                  title={option.label}
+                  aria-label={`Usar color ${option.label} para ${roleNames[role]}`}
+                  aria-pressed={roleColors[role] === option.value}
+                  onClick={() => void saveProfileColor(option.value)}
+                  className={`h-6 w-6 rounded-full ${option.swatch} ${
+                    roleColors[role] === option.value
+                      ? 'ring-2 ring-slate-700 ring-offset-2'
+                      : 'opacity-75 hover:opacity-100'
+                  }`}
+                />
+              ))}
+              <span className="w-full text-xs text-slate-400">
+                {savingColor ? 'Guardando color compartido…' : 'El color se comparte entre los dos.'}
+              </span>
+              {colorError ? <p role="alert" className="w-full text-xs text-rose-600">{colorError}</p> : null}
+            </div>
+          ) : null}
 
           {editingNames ? (
             <form
               onSubmit={saveNames}
               className="grid gap-3 rounded-2xl border border-violet-100 bg-violet-50/70 p-3 sm:grid-cols-2"
             >
-              <label className="text-xs font-semibold text-sky-700">
-                Perfil azul
+              <label className={`text-xs font-semibold ${PROFILE_COLOR_STYLES[roleColors.Novio].inputLabel}`}>
+                Perfil de {roleNames.Novio}
                 <input
                   autoFocus
                   value={draftNames.Novio}
@@ -178,12 +195,12 @@ export default function Header({
                       event.currentTarget.form?.requestSubmit()
                     }
                   }}
-                  className="mt-1 w-full rounded-xl border border-sky-100 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-sky-400"
+                  className={`mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm text-slate-700 outline-none ${PROFILE_COLOR_STYLES[roleColors.Novio].inputBorder}`}
                   aria-label="Nombre del perfil azul"
                 />
               </label>
-              <label className="text-xs font-semibold text-rose-700">
-                Perfil rosa
+              <label className={`text-xs font-semibold ${PROFILE_COLOR_STYLES[roleColors.Novia].inputLabel}`}>
+                Perfil de {roleNames.Novia}
                 <input
                   value={draftNames.Novia}
                   maxLength={24}
@@ -194,7 +211,7 @@ export default function Header({
                       event.currentTarget.form?.requestSubmit()
                     }
                   }}
-                  className="mt-1 w-full rounded-xl border border-rose-100 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-rose-400"
+                  className={`mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm text-slate-700 outline-none ${PROFILE_COLOR_STYLES[roleColors.Novia].inputBorder}`}
                   aria-label="Nombre del perfil rosa"
                 />
               </label>
@@ -235,15 +252,6 @@ export default function Header({
 
       {syncMessage ? (
         <p className="mt-3 rounded-xl bg-violet-50 px-3 py-2 text-xs text-violet-700">{syncMessage}</p>
-      ) : null}
-
-      {shareLink ? (
-        <p role="status" className="mt-3 break-all rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          {shareMessage}{' '}
-          <a href={shareLink} className="font-semibold text-violet-700 underline">
-            {shareLink}
-          </a>
-        </p>
       ) : null}
 
       {isLocal ? (

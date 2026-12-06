@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { getPinVideoSource, isVideoPin } from '../lib/images'
 import { isRole, QUICK_REACTION_EMOJIS } from '../lib/types'
 import type { Pin, ReactionEmoji, Role, RoleNames } from '../lib/types'
+import { PROFILE_COLOR_STYLES } from '../lib/profileColors'
+import type { RoleColors } from '../lib/profileColors'
 import PinVideo from './PinVideo'
 
 const EmojiPicker = dynamic(() => import('emoji-picker-react'), { ssr: false })
@@ -13,6 +15,7 @@ export default function PinCard({
   selected,
   role,
   roleNames,
+  roleColors,
   onSelect,
   onReact,
 }: {
@@ -20,6 +23,7 @@ export default function PinCard({
   selected?: boolean
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
   onSelect?: (pin: Pin) => void
   onReact: (pinId: string, emoji: ReactionEmoji | null) => Promise<void>
 }) {
@@ -39,13 +43,12 @@ export default function PinCard({
   const reactions = pin.reactions || []
   const myReaction = reactions.find((reaction) => reaction.author === role)
   const addedByName = isRole(pin.added_by) ? roleNames[pin.added_by] : null
+  const addedByStyle = isRole(pin.added_by) ? PROFILE_COLOR_STYLES[roleColors[pin.added_by]] : null
   const addedByBadge = addedByName ? (
     <span
       title={`Añadido por ${addedByName}`}
       aria-label={`Añadido por ${addedByName}`}
-      className={`max-w-28 truncate rounded-full border border-white/70 px-2 py-1 text-[10px] font-semibold shadow-sm backdrop-blur-sm ${
-        pin.added_by === 'Novio' ? 'bg-sky-50/95 text-sky-800' : 'bg-rose-50/95 text-rose-800'
-      }`}
+      className={`max-w-28 truncate rounded-full border border-white/70 px-2 py-1 text-[10px] font-semibold shadow-sm backdrop-blur-sm ${addedByStyle?.addedByBadge}`}
     >
       {addedByName}
     </span>
@@ -58,6 +61,7 @@ export default function PinCard({
     >
       {(['Novio', 'Novia'] as const).map((author) => {
         const reaction = reactions.find((item) => item.author === author)
+        const authorStyle = PROFILE_COLOR_STYLES[roleColors[author]]
         if (!reaction) {
           return <span key={author} aria-hidden="true" className="h-12 w-12" />
         }
@@ -69,17 +73,13 @@ export default function PinCard({
             className="relative flex h-12 w-12 items-center justify-center"
           >
             <span
-              className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-white text-3xl leading-none shadow-lg ${
-                author === 'Novio' ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800'
-              }`}
+              className={`flex h-11 w-11 items-center justify-center rounded-full border-2 border-white text-3xl leading-none shadow-lg ${authorStyle.reaction}`}
             >
               {reaction.emoji}
             </span>
             <span
               aria-hidden="true"
-              className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-white text-[10px] font-bold text-white ${
-                author === 'Novio' ? 'bg-sky-600' : 'bg-rose-600'
-              }`}
+              className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-white text-[10px] font-bold text-white ${authorStyle.reactionAuthor}`}
             >
               {author === 'Novio' ? 'J' : 'C'}
             </span>
@@ -255,7 +255,7 @@ export default function PinCard({
                 }
                 aria-pressed={myReaction?.emoji === emoji}
                 className={`shrink-0 rounded-full px-1 py-1 text-base transition hover:bg-violet-100 disabled:opacity-50 ${
-                  myReaction?.emoji === emoji ? 'bg-violet-100 ring-1 ring-violet-400' : ''
+                  myReaction?.emoji === emoji ? PROFILE_COLOR_STYLES[roleColors[role]].selectedReaction : ''
                 }`}
               >
                 {emoji}

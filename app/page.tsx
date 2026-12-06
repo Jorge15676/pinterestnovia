@@ -7,6 +7,8 @@ import PinPanel from '../components/PinPanel'
 import RoleGate from '../components/RoleGate'
 import { boardTitle, DEFAULT_ROLE_NAMES, isRole, roleFromShareLink } from '../lib/types'
 import type { ReactionEmoji, Role, RoleNames } from '../lib/types'
+import { DEFAULT_ROLE_COLORS, isRoleColors } from '../lib/profileColors'
+import type { ProfileColor, RoleColors } from '../lib/profileColors'
 
 const fetcher = async (url: string) => {
   const response = await fetch(url)
@@ -31,7 +33,7 @@ export default function Page() {
     refreshInterval: 30_000,
     revalidateOnFocus: true,
   })
-  const { data: settings, mutate: mutateRoleNames } = useSWR('/api/settings', fetcher, {
+  const { data: settings, mutate: mutateSettings } = useSWR('/api/settings', fetcher, {
     refreshInterval: 5000,
     revalidateOnFocus: true,
   })
@@ -54,6 +56,7 @@ export default function Page() {
     })
   }, [data])
   const roleNames: RoleNames = settings?.names || DEFAULT_ROLE_NAMES
+  const roleColors: RoleColors = isRoleColors(settings?.colors) ? settings.colors : DEFAULT_ROLE_COLORS
   const selectedPin = useMemo(
     () => pins.find((pin: any) => pin.id === selectedId) || null,
     [pins, selectedId],
@@ -105,6 +108,19 @@ export default function Page() {
     }
   }
 
+  async function changeProfileColor(color: ProfileColor) {
+    if (!role) return
+    const colors = { ...roleColors, [role]: color }
+    const response = await fetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ colors }),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(body.error || 'No se pudieron guardar los colores.')
+    await mutateSettings((current) => (current ? { ...current, colors: body.colors } : current), false)
+  }
+
   function selectPin(pin: any) {
     setSelectedId(pin.id)
     setMobilePanelOpen(true)
@@ -138,7 +154,7 @@ export default function Page() {
     })
     const body = await response.json().catch(() => ({}))
     if (!response.ok) throw new Error(body.error || 'No se pudieron guardar los nombres.')
-    await mutateRoleNames()
+    await mutateSettings()
   }
 
   async function syncNow() {
@@ -163,12 +179,14 @@ export default function Page() {
 
   return (
     <main className="pb-10">
-      <RoleGate role={role} roleNames={roleNames} onSelect={chooseRole} />
+      <RoleGate role={role} roleNames={roleNames} roleColors={roleColors} onSelect={chooseRole} />
 
       <Header
         role={role}
         roleNames={roleNames}
+        roleColors={roleColors}
         onChangeRole={chooseRole}
+        onChangeProfileColor={changeProfileColor}
         onSaveNames={saveNames}
         status={status}
         onSync={syncNow}
@@ -205,6 +223,7 @@ export default function Page() {
               selectedId={selectedId}
               role={role || 'Novio'}
               roleNames={roleNames}
+              roleColors={roleColors}
               onSelect={selectPin}
               onReact={changeReaction}
             />
@@ -215,6 +234,7 @@ export default function Page() {
               pin={selectedPin}
               role={role || 'Novio'}
               roleNames={roleNames}
+              roleColors={roleColors}
               onClose={closePanel}
               onDeleted={closePanel}
             />
@@ -230,6 +250,7 @@ export default function Page() {
               pin={selectedPin}
               role={role || 'Novio'}
               roleNames={roleNames}
+              roleColors={roleColors}
               onClose={closePanel}
               onDeleted={closePanel}
             />

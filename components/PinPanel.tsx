@@ -5,11 +5,13 @@ import CommentThread from './CommentThread'
 import { getPinVideoSource, isVideoPin } from '../lib/images'
 import PinVideo from './PinVideo'
 import type { Role, RoleNames } from '../lib/types'
+import type { RoleColors } from '../lib/profileColors'
 
 export default function PinPanel({
   pin,
   role,
   roleNames,
+  roleColors,
   onClose,
   onDeleted,
   fill,
@@ -17,6 +19,7 @@ export default function PinPanel({
   pin: any | null
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
   onClose: () => void
   onDeleted: (id: string) => void
   fill?: boolean
@@ -147,7 +150,7 @@ export default function PinPanel({
 
         <section className="px-4 py-4">
           <h3 className="mb-1 text-sm font-semibold text-slate-800">Comentarios</h3>
-          <CommentThread pinId={pin.id} role={role} roleNames={roleNames} />
+          <CommentThread pinId={pin.id} role={role} roleNames={roleNames} roleColors={roleColors} />
         </section>
       </div>
     </div>

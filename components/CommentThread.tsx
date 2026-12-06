@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { displayRoleName } from '../lib/types'
 import type { Comment, Role, RoleNames } from '../lib/types'
+import { PROFILE_COLOR_STYLES } from '../lib/profileColors'
+import type { RoleColors } from '../lib/profileColors'
 
 const fetcher = async (url: string) => {
   const response = await fetch(url)
@@ -19,20 +21,14 @@ function formatDate(value: string) {
   }
 }
 
-function roleStyle(author: string) {
-  if (author === 'Novia') {
-    return {
-      badge: 'bg-rose-100 text-rose-700',
-      avatar: 'bg-rose-500',
-      bubble: 'border border-rose-100 bg-rose-50',
-      quote: 'border-rose-300 bg-rose-50/80',
-    }
-  }
+function roleStyle(author: string, roleColors: RoleColors) {
+  const authorRole = author === 'Novia' ? 'Novia' : 'Novio'
+  const color = PROFILE_COLOR_STYLES[roleColors[authorRole]]
   return {
-    badge: 'bg-sky-100 text-sky-700',
-    avatar: 'bg-sky-500',
-    bubble: 'border border-sky-100 bg-sky-50',
-    quote: 'border-sky-300 bg-sky-50/80',
+    badge: color.badge,
+    avatar: color.avatar,
+    bubble: color.bubble,
+    quote: color.quote,
   }
 }
 
@@ -44,14 +40,16 @@ function QuotedMessage({
   comment,
   role,
   roleNames,
+  roleColors,
   onCancel,
 }: {
   comment: Comment
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
   onCancel?: () => void
 }) {
-  const style = roleStyle(comment.author)
+  const style = roleStyle(comment.author, roleColors)
   const target = comment.author === role ? 'ti' : displayRoleName(comment.author, roleNames)
 
   return (
@@ -81,6 +79,7 @@ function QuotedMessage({
 function Composer({
   role,
   roleNames,
+  roleColors,
   placeholder,
   onSubmit,
   replyingTo,
@@ -88,6 +87,7 @@ function Composer({
 }: {
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
   placeholder: string
   onSubmit: (content: string) => Promise<void>
   replyingTo?: Comment | null
@@ -120,7 +120,13 @@ function Composer({
       }`}
     >
       {replyingTo ? (
-        <QuotedMessage comment={replyingTo} role={role} roleNames={roleNames} onCancel={onCancel} />
+        <QuotedMessage
+          comment={replyingTo}
+          role={role}
+          roleNames={roleNames}
+          roleColors={roleColors}
+          onCancel={onCancel}
+        />
       ) : null}
       <textarea
         value={text}
@@ -137,7 +143,7 @@ function Composer({
         className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 outline-none transition focus:border-violet-400 focus:bg-white"
       />
       <div className="mt-2 flex items-center justify-between gap-2">
-        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${roleStyle(role).badge}`}>
+        <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${roleStyle(role, roleColors).badge}`}>
           {displayRoleName(role, roleNames)}
         </span>
         <div className="flex items-center gap-2">
@@ -172,6 +178,7 @@ function CommentBubble({
   replyActive,
   role,
   roleNames,
+  roleColors,
 }: {
   comment: Comment
   quoted?: Comment | null
@@ -179,8 +186,9 @@ function CommentBubble({
   replyActive: boolean
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
 }) {
-  const style = roleStyle(comment.author)
+  const style = roleStyle(comment.author, roleColors)
   const mine = comment.author === role
 
   return (
@@ -197,7 +205,9 @@ function CommentBubble({
               mine ? style.bubble : 'border border-slate-200 bg-white'
             } ${replyActive ? 'ring-2 ring-violet-200' : ''}`}
           >
-            {quoted ? <QuotedMessage comment={quoted} role={role} roleNames={roleNames} /> : null}
+            {quoted ? (
+              <QuotedMessage comment={quoted} role={role} roleNames={roleNames} roleColors={roleColors} />
+            ) : null}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${style.badge}`}>
                 {displayRoleName(comment.author, roleNames)}
@@ -227,10 +237,12 @@ export default function CommentThread({
   pinId,
   role,
   roleNames,
+  roleColors,
 }: {
   pinId: string
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
 }) {
   const { data, error, isLoading, mutate } = useSWR(`/api/comments?pinId=${pinId}`, fetcher, {
     refreshInterval: 4000,
@@ -302,6 +314,7 @@ export default function CommentThread({
           key={`reply-${key}`}
           role={role}
           roleNames={roleNames}
+          roleColors={roleColors}
           placeholder={`Responde a ${displayRoleName(comment.author, roleNames)}...`}
           replyingTo={comment}
           onSubmit={(content) => addComment(content, comment.id)}
@@ -341,6 +354,7 @@ export default function CommentThread({
                 comment={root}
                 role={role}
                 roleNames={roleNames}
+                roleColors={roleColors}
                 onReply={() => toggleReply(root)}
                 replyActive={replyingToId === root.id}
               />
@@ -358,6 +372,7 @@ export default function CommentThread({
                         quoted={byId.get(reply.parent_id || '') || null}
                         role={role}
                         roleNames={roleNames}
+                        roleColors={roleColors}
                         onReply={() => toggleReply(reply)}
                         replyActive={replyingToId === reply.id}
                       />
@@ -379,6 +394,7 @@ export default function CommentThread({
           key="main"
           role={role}
           roleNames={roleNames}
+          roleColors={roleColors}
           placeholder="Escribe un comentario sobre este pin..."
           onSubmit={(content) => addComment(content, null)}
         />

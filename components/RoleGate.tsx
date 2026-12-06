@@ -1,14 +1,18 @@
 'use client'
 import { Role } from '../lib/types'
 import type { RoleNames } from '../lib/types'
+import { PROFILE_COLOR_STYLES } from '../lib/profileColors'
+import type { RoleColors } from '../lib/profileColors'
 
 export default function RoleGate({
   role,
   roleNames,
+  roleColors,
   onSelect,
 }: {
   role: Role | ''
   roleNames: RoleNames
+  roleColors: RoleColors
   onSelect: (role: Role) => void
 }) {
   if (role) return null
@@ -27,14 +31,14 @@ export default function RoleGate({
           <button
             type="button"
             onClick={() => onSelect('Novio')}
-            className="rounded-2xl border border-sky-200 bg-sky-50 px-4 py-4 text-base font-semibold text-sky-700 transition hover:-translate-y-0.5 hover:bg-sky-100"
+            className={`rounded-2xl px-4 py-4 text-base font-semibold transition hover:-translate-y-0.5 ${PROFILE_COLOR_STYLES[roleColors.Novio].gateButton}`}
           >
             Soy {roleNames.Novio}
           </button>
           <button
             type="button"
             onClick={() => onSelect('Novia')}
-            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-4 text-base font-semibold text-rose-700 transition hover:-translate-y-0.5 hover:bg-rose-100"
+            className={`rounded-2xl px-4 py-4 text-base font-semibold transition hover:-translate-y-0.5 ${PROFILE_COLOR_STYLES[roleColors.Novia].gateButton}`}
           >
             Soy {roleNames.Novia}
           </button>

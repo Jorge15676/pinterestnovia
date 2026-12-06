@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getRoleNames, saveRoleNames } from '../../../lib/data'
+import { getRoleColors, getRoleNames, saveRoleColors, saveRoleNames } from '../../../lib/data'
+import { isProfileColor } from '../../../lib/profileColors'
 import type { RoleNames } from '../../../lib/types'
 
 export const dynamic = 'force-dynamic'
@@ -7,8 +8,8 @@ export const runtime = 'nodejs'
 
 export async function GET() {
   try {
-    const names = await getRoleNames()
-    return NextResponse.json({ names })
+    const [names, colors] = await Promise.all([getRoleNames(), getRoleColors()])
+    return NextResponse.json({ names, colors })
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'No se pudieron cargar los nombres' },
@@ -23,6 +24,23 @@ export async function PUT(req: Request) {
     body = await req.json()
   } catch {
     return NextResponse.json({ error: 'Petición inválida' }, { status: 400 })
+  }
+
+  if (body?.colors !== undefined) {
+    const rawColors = body.colors
+    if (!isProfileColor(rawColors?.Novio) || !isProfileColor(rawColors?.Novia)) {
+      return NextResponse.json({ error: 'Selecciona un color válido para cada perfil.' }, { status: 400 })
+    }
+
+    try {
+      const colors = await saveRoleColors({ Novio: rawColors.Novio, Novia: rawColors.Novia })
+      return NextResponse.json({ colors })
+    } catch (error) {
+      return NextResponse.json(
+        { error: error instanceof Error ? error.message : 'No se pudieron guardar los colores' },
+        { status: 500 },
+      )
+    }
   }
 
   const rawNames = body?.names

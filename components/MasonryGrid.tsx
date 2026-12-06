@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PinCard from './PinCard'
 import type { Pin, ReactionEmoji, Role, RoleNames } from '../lib/types'
+import type { RoleColors } from '../lib/profileColors'
 
 const BATCH_SIZE = 48
 const PIN_ROOT_MARGIN = '1200px 0px'
@@ -13,6 +14,7 @@ function VirtualizedPin({
   selected,
   role,
   roleNames,
+  roleColors,
   onSelect,
   onReact,
   registerVisibility,
@@ -21,6 +23,7 @@ function VirtualizedPin({
   selected: boolean
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
   onSelect?: (pin: Pin) => void
   onReact: (pinId: string, emoji: ReactionEmoji | null) => Promise<void>
   registerVisibility: (node: HTMLElement, listener: PinVisibilityListener | null) => void
@@ -54,6 +57,7 @@ function VirtualizedPin({
           pin={pin}
           role={role}
           roleNames={roleNames}
+          roleColors={roleColors}
           selected={selected}
           onSelect={onSelect}
           onReact={onReact}
@@ -68,6 +72,7 @@ export default function MasonryGrid({
   selectedId,
   role,
   roleNames,
+  roleColors,
   onSelect,
   onReact,
 }: {
@@ -75,6 +80,7 @@ export default function MasonryGrid({
   selectedId?: string | null
   role: Role
   roleNames: RoleNames
+  roleColors: RoleColors
   onSelect?: (pin: Pin) => void
   onReact: (pinId: string, emoji: ReactionEmoji | null) => Promise<void>
 }) {
@@ -168,6 +174,7 @@ export default function MasonryGrid({
                 selected={pin.id === selectedId}
                 role={role}
                 roleNames={roleNames}
+                roleColors={roleColors}
                 onSelect={onSelect}
                 onReact={onReact}
                 registerVisibility={registerVisibility}

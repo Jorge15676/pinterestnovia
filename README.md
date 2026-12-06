@@ -10,6 +10,7 @@ se actualiza sola y avisa por Telegram cuando hay novedades.
 - Panel lateral de comentarios con respuestas anidadas.
 - Reacciones con emoji por pin; Jorge y Covita pueden tener reacciones distintas, con accesos rápidos y un selector con el catálogo completo de emojis.
 - Elegir perfil: **Jorge** o **Covita** (se recuerda en el dispositivo y se puede cambiar arriba).
+- Cambiar el color identificativo de cada perfil; se guarda y comparte entre dispositivos.
 - Cambiar los nombres de ambos perfiles; se guardan y comparten entre dispositivos.
 - Sincronizacion automatica del tablero cada 30 minutos con GitHub Actions.
 - Boton **Sincronizar tablero** para lanzarla al momento.
@@ -35,7 +36,8 @@ npm run seed
 
 La sincronizacion tambien importa `pins.json` automaticamente si la base esta vacia.
 
-Si Supabase ya estaba creado, vuelve a ejecutar `supabase.sql` para crear las tablas de reacciones y nombres compartidos.
+Si Supabase ya estaba creado, vuelve a ejecutar `supabase.sql` para crear las tablas de reacciones y nombres compartidos
+y añadir el color compartido de los perfiles.
 
 > Si no configuras Supabase, la app arranca en **modo local**: veras los pines de `pins.json` y los comentarios se
 > guardaran en `data/local-db.json`, solo en ese ordenador.

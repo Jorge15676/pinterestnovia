@@ -6,12 +6,15 @@ import { upgradePinImage } from './images'
 import { cleanPinTexts } from './text'
 import { DEFAULT_ROLE_NAMES } from './types'
 import type { Comment, Pin, PinReaction, ReactionEmoji, Role, RoleNames } from './types'
+import { DEFAULT_ROLE_COLORS, isProfileColor } from './profileColors'
+import type { RoleColors } from './profileColors'
 
 type LocalDb = {
   pins: Pin[]
   comments: Comment[]
   reactions: PinReaction[]
   roleNames: RoleNames
+  roleColors: RoleColors
 }
 
 const DB_DIR = path.join(process.cwd(), 'data')
@@ -57,7 +60,13 @@ function seedPins(): Pin[] {
 }
 
 function emptyDb(): LocalDb {
-  return { pins: seedPins(), comments: [], reactions: [], roleNames: DEFAULT_ROLE_NAMES }
+  return {
+    pins: seedPins(),
+    comments: [],
+    reactions: [],
+    roleNames: DEFAULT_ROLE_NAMES,
+    roleColors: DEFAULT_ROLE_COLORS,
+  }
 }
 
 async function readDb(): Promise<LocalDb> {
@@ -78,6 +87,10 @@ async function readDb(): Promise<LocalDb> {
           typeof parsed.roleNames?.Novia === 'string' && parsed.roleNames.Novia.trim()
             ? parsed.roleNames.Novia.trim()
             : DEFAULT_ROLE_NAMES.Novia,
+      },
+      roleColors: {
+        Novio: isProfileColor(parsed.roleColors?.Novio) ? parsed.roleColors.Novio : DEFAULT_ROLE_COLORS.Novio,
+        Novia: isProfileColor(parsed.roleColors?.Novia) ? parsed.roleColors.Novia : DEFAULT_ROLE_COLORS.Novia,
       },
     }
   } catch {
@@ -245,6 +258,20 @@ export async function localSaveRoleNames(roleNames: RoleNames): Promise<RoleName
       Novia: roleNames.Novia.trim(),
     }
     await persist({ ...db, roleNames: saved })
+    return saved
+  })
+}
+
+export async function localGetRoleColors(): Promise<RoleColors> {
+  const db = await readDb()
+  return { ...db.roleColors }
+}
+
+export async function localSaveRoleColors(roleColors: RoleColors): Promise<RoleColors> {
+  return withLock(async () => {
+    const db = await readDb()
+    const saved = { ...roleColors }
+    await persist({ ...db, roleColors: saved })
     return saved
   })
 }

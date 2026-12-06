@@ -5,16 +5,20 @@ import {
   localAddPin,
   localCounts,
   localDeletePin,
+  localGetRoleColors,
   localGetRoleNames,
   localListComments,
   localListPins,
   localPinExists,
   localRemovePinReaction,
   localSaveRoleNames,
+  localSaveRoleColors,
   localSavePinReaction,
 } from './localStore'
 import { DEFAULT_ROLE_NAMES, ROLES } from './types'
 import type { Comment, Pin, PinReaction, ReactionEmoji, Role, RoleNames } from './types'
+import { DEFAULT_ROLE_COLORS, isProfileColor } from './profileColors'
+import type { RoleColors } from './profileColors'
 import { cleanPinTexts } from './text'
 
 type Backend = 'supabase' | 'local'
@@ -301,6 +305,52 @@ export async function saveRoleNames(roleNames: RoleNames): Promise<RoleNames> {
     }
   }
   return localSaveRoleNames(roleNames)
+}
+
+export async function getRoleColors(): Promise<RoleColors> {
+  if (supabaseAvailable()) {
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from('board_settings')
+        .select('role, profile_color')
+      if (error) throw new Error(error.message)
+
+      const colors = { ...DEFAULT_ROLE_COLORS }
+      for (const row of data || []) {
+        if ((row.role === 'Novio' || row.role === 'Novia') && isProfileColor(row.profile_color)) {
+          colors[row.role] = row.profile_color
+        }
+      }
+      return colors
+    } catch (error) {
+      markSupabaseDown(error)
+      if (!canFallback()) throw error
+    }
+  }
+  return localGetRoleColors()
+}
+
+export async function saveRoleColors(roleColors: RoleColors): Promise<RoleColors> {
+  if (supabaseAvailable()) {
+    try {
+      const roleNames = await getRoleNames()
+      const { error } = await getSupabaseAdmin().from('board_settings').upsert(
+        ROLES.map((role) => ({
+          role,
+          display_name: roleNames[role],
+          profile_color: roleColors[role],
+          updated_at: new Date().toISOString(),
+        })),
+        { onConflict: 'role' },
+      )
+      if (error) throw new Error(error.message)
+      return roleColors
+    } catch (error) {
+      markSupabaseDown(error)
+      if (!canFallback()) throw error
+    }
+  }
+  return localSaveRoleColors(roleColors)
 }
 
 export async function pinExists(pinId: string): Promise<boolean> {
