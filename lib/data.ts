@@ -103,6 +103,26 @@ export async function listPins(type?: string | null): Promise<Pin[]> {
   return localListPins(type)
 }
 
+export async function getPinById(id: string): Promise<Pin | null> {
+  if (supabaseAvailable()) {
+    try {
+      const { data, error } = await getSupabaseAdmin()
+        .from('pins')
+        .select('id,title,image_url,media_url,source_url,type,is_deleted')
+        .eq('id', id)
+        .eq('is_deleted', false)
+        .maybeSingle()
+      if (error) throw new Error(error.message)
+      return data ? mapPin(data) : null
+    } catch (error) {
+      markSupabaseDown(error)
+      if (!canFallback()) throw error
+    }
+  }
+  const pins = await localListPins()
+  return pins.find((pin) => pin.id === id) || null
+}
+
 export async function addPin(pin: Partial<Pin>): Promise<Pin> {
   if (supabaseAvailable()) {
     try {

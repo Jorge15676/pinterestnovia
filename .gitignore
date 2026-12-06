@@ -2,7 +2,6 @@ node_modules/
 .next/
 .env.local
 .env.*
-!.env.example
 .vscode/
 coverage/
 .tsupgrader/
@@ -10,3 +9,6 @@ data/
 *.tsbuildinfo
 *.log
 .DS_Store
+.vercel
+.env*
+!.env.example

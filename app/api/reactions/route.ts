@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
-import { removePinReaction, savePinReaction } from '../../../lib/data'
-import { isReactionEmoji, isRole } from '../../../lib/types'
+import { getPinById, getRoleNames, removePinReaction, savePinReaction } from '../../../lib/data'
+import { logTelegramResult, reactionTelegramMessage, sendTelegram } from '../../../lib/notify'
+import { boardTitle, isReactionEmoji, isRole } from '../../../lib/types'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -34,6 +35,23 @@ export async function POST(req: Request) {
       author: body.author,
       emoji: body.emoji,
     })
+
+    if (body.author === 'Novia') {
+      try {
+        const [pin, names] = await Promise.all([getPinById(pinId), getRoleNames()])
+        const message = reactionTelegramMessage({
+          authorName: names.Novia,
+          boardName: boardTitle(names),
+          emoji: reaction.emoji,
+          pinId,
+          pinTitle: pin?.title,
+        })
+        logTelegramResult('reacción', await sendTelegram(message, pin?.image_url || undefined))
+      } catch (notificationError) {
+        console.error('[reactions] No se pudo preparar el aviso de Telegram:', notificationError)
+      }
+    }
+
     return NextResponse.json({ reaction })
   } catch (error) {
     return NextResponse.json(

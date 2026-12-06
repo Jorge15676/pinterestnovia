@@ -140,20 +140,42 @@ function mapSeedPins(rawPins) {
   return mapped
 }
 
-async function sendTelegram(text) {
+async function sendTelegram(text, photoUrl) {
   const token = (process.env.TELEGRAM_BOT_TOKEN || '').trim()
   const chatId = (process.env.TELEGRAM_CHAT_ID || '').trim()
   if (!token || !chatId) return false
-  try {
-    const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
-    })
-    return response.ok
-  } catch {
-    return false
+
+  async function send(method, body) {
+    try {
+      const response = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      return response.ok
+    } catch {
+      return false
+    }
   }
+
+  if (photoUrl) {
+    const characters = Array.from(text)
+    const tooLongForCaption = characters.length > 1000
+    const caption = tooLongForCaption ? `${characters.slice(0, 999).join('')}…` : text
+    const photoSent = await send('sendPhoto', { chat_id: chatId, photo: photoUrl, caption })
+    if (photoSent) {
+      return tooLongForCaption
+        ? send('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true })
+        : true
+    }
+    console.warn('[telegram] No se pudo adjuntar la foto; se enviará el mensaje con el enlace.')
+  }
+
+  return send('sendMessage', {
+    chat_id: chatId,
+    text,
+    disable_web_page_preview: !photoUrl,
+  })
 }
 
 function sleep(ms) {

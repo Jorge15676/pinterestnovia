@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { addComment, getRoleNames, listComments } from '../../../lib/data'
-import { appLink, sendTelegram } from '../../../lib/notify'
+import { addComment, getPinById, getRoleNames, listComments } from '../../../lib/data'
+import { commentTelegramMessage, logTelegramResult, sendTelegram } from '../../../lib/notify'
 import { boardTitle, isRole } from '../../../lib/types'
 
 export const dynamic = 'force-dynamic'
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
   const content = typeof body?.content === 'string' ? body.content.trim() : ''
   const author = isRole(body?.author) ? body.author : 'Novio'
   let parentId = typeof body?.parentId === 'string' && body.parentId ? body.parentId : null
+  let parentContent: string | null = null
 
   if (!pinId) return NextResponse.json({ error: 'Falta el pin' }, { status: 400 })
   if (!content) return NextResponse.json({ error: 'El comentario está vacío' }, { status: 400 })
@@ -43,17 +44,30 @@ export async function POST(req: Request) {
   try {
     if (parentId) {
       const comments = await listComments(pinId)
-      if (!comments.some((comment) => comment.id === parentId)) parentId = null
+      const parentComment = comments.find((comment) => comment.id === parentId)
+      if (parentComment) parentContent = parentComment.content
+      else parentId = null
     }
 
     const names = await getRoleNames()
     const comment = await addComment({ pinId, content, author, parentId })
 
     if (author === 'Novia') {
-      const link = appLink(pinId)
-      await sendTelegram(
-        `Nueva respuesta de ${names.Novia} en ${boardTitle(names)}:\n"${content.slice(0, 180)}"${link ? `\n\n${link}` : ''}`,
-      )
+      try {
+        const pin = await getPinById(pinId)
+        const message = commentTelegramMessage({
+          authorName: names.Novia,
+          boardName: boardTitle(names),
+          content,
+          isReply: Boolean(parentId),
+          parentContent,
+          pinId,
+          pinTitle: pin?.title,
+        })
+        logTelegramResult('comentario', await sendTelegram(message, pin?.image_url || undefined))
+      } catch (notificationError) {
+        console.error('[comments] No se pudo preparar el aviso de Telegram:', notificationError)
+      }
     }
 
     return NextResponse.json({ comment })

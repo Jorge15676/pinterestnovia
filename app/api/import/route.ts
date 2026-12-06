@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { addPin, getRoleNames, listPins } from '../../../lib/data'
-import { appLink, sendTelegram } from '../../../lib/notify'
+import { appLink, logTelegramResult, sendTelegram } from '../../../lib/notify'
 import { fetchPinMetadata } from '../../../lib/pinterest'
 import { boardTitle, isRole } from '../../../lib/types'
 
@@ -27,9 +27,11 @@ export async function POST(req: Request) {
 
     if (!existed && author === 'Novia') {
       const link = appLink(pin.id)
-      await sendTelegram(
+      const result = await sendTelegram(
         `${names.Novia} ha añadido un pin a ${boardTitle(names)}:\n${pin.title || metadata.source_url}${link ? `\n\n${link}` : ''}`,
+        pin.image_url || undefined,
       )
+      logTelegramResult('pin nuevo', result)
     }
 
     return NextResponse.json({ pin, existed })

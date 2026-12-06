@@ -125,7 +125,7 @@ async function main() {
   const plural = newPins.length === 1 ? 'pin nuevo' : 'pines nuevos'
   const boardName = `Board ${profileNames.Novia} y ${profileNames.Novio} 🌻🐸❤️`
   const message = `Hay ${newPins.length} ${plural} en ${boardName}.${first}${pinLink ? `\n\n${pinLink}` : ''}`
-  const sent = await sendTelegram(message)
+  const sent = await sendTelegram(message, newPins[0]?.image_url)
   console.log(sent ? 'Aviso enviado por Telegram.' : 'Telegram no configurado (o fallo el envio).')
 }
 
