@@ -38,6 +38,38 @@ function requireEnv(name) {
   return value
 }
 
+function parsePinterestCookies(value) {
+  let raw = String(value || '').trim().replace(/^PINTEREST_COOKIES\s*=\s*/i, '')
+  if (!raw) throw new Error('PINTEREST_COOKIES esta vacio.')
+
+  let parsed
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    const wrapped = raw.match(/^(['"])([\s\S]*)\1$/)
+    if (!wrapped) {
+      throw new Error('PINTEREST_COOKIES debe contener un array JSON de cookies.')
+    }
+    try {
+      parsed = JSON.parse(wrapped[2])
+    } catch {
+      throw new Error('PINTEREST_COOKIES debe contener un array JSON de cookies.')
+    }
+  }
+
+  if (typeof parsed === 'string') {
+    try {
+      parsed = JSON.parse(parsed)
+    } catch {
+      throw new Error('PINTEREST_COOKIES debe contener un array JSON de cookies.')
+    }
+  }
+  if (!Array.isArray(parsed)) {
+    throw new Error('PINTEREST_COOKIES debe contener un array JSON de cookies.')
+  }
+  return parsed
+}
+
 function upgradeImage(url) {
   if (!url) return null
   const firstUrl = String(url).match(/https?:\/\/.*?(?=https?:\/\/|[\s"'<>]|$)/i)?.[0]
@@ -131,6 +163,7 @@ function sleep(ms) {
 module.exports = {
   loadEnv,
   requireEnv,
+  parsePinterestCookies,
   upgradeImage,
   canonicalPinUrl,
   cleanPinText,

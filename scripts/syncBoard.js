@@ -5,6 +5,7 @@ const { createClient } = require('@supabase/supabase-js')
 const {
   loadEnv,
   requireEnv,
+  parsePinterestCookies,
   upgradeImage,
   canonicalPinUrl,
   cleanPinText,
@@ -20,7 +21,7 @@ const BOARD_URL = (
   process.argv[2] ||
   'https://www.pinterest.com/jorgemb10/covi%2Bjorge/'
 ).trim()
-const MAX_PINS = Number(process.env.MAX_PINS || 1000)
+const MAX_PINS = Number(process.env.MAX_PINS || 2000)
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
 
@@ -45,19 +46,25 @@ async function main() {
 
   const seen = new Set()
   const rows = scraped
-    .map((pin) => {
+    .map((pin, index) => {
       const source = canonicalPinUrl(pin.url) || pin.url
+      const previous = source ? existing.get(source) : null
       const image = upgradeImage(pin.image)
       const media = pin.video || image
       if (!source) return null
       return {
-        title: cleanPinText(pin.alt),
-        description: null,
-        image_url: image,
-        media_url: media,
+        title: cleanPinText(pin.alt) || previous?.title || null,
+        description: previous?.description || null,
+        duration: previous?.duration || null,
+        image_url: image || previous?.image_url || null,
+        media_url: media || previous?.media_url || image || null,
         source_url: source,
-        type: pin.video ? 'video' : 'image',
-        added_by: 'Pinterest',
+        type: pin.video ? 'video' : previous?.type || 'image',
+        added_by: previous?.added_by || 'Pinterest',
+        raw_data: {
+          ...(previous?.raw_data && typeof previous.raw_data === 'object' ? previous.raw_data : {}),
+          board_position: index,
+        },
       }
     })
     .filter((row) => {
@@ -70,20 +77,19 @@ async function main() {
   const newPins = rows.filter((row) => !existing.has(row.source_url))
   console.log(`Pines nuevos: ${newPins.length}`)
 
+  for (let index = 0; index < rows.length; index += 50) {
+    const chunk = rows.slice(index, index + 50)
+    const { error } = await supabase
+      .from('pins')
+      .upsert(chunk, { onConflict: 'source_url' })
+    if (error) throw new Error(`Supabase: ${error.message}`)
+  }
+
+  console.log(`Actualizado el orden de ${rows.length} pines; añadidos ${newPins.length} nuevos.`)
   if (newPins.length === 0) {
     console.log('No hay pines nuevos. No se envia aviso.')
     return
   }
-
-  for (let index = 0; index < newPins.length; index += 50) {
-    const chunk = newPins.slice(index, index + 50)
-    const { error } = await supabase
-      .from('pins')
-      .upsert(chunk, { onConflict: 'source_url', ignoreDuplicates: true })
-    if (error) throw new Error(`Supabase: ${error.message}`)
-  }
-
-  console.log(`Guardados ${newPins.length} pines nuevos.`)
 
   const { data: profileRows, error: profileError } = await supabase
     .from('board_settings')
@@ -143,26 +149,28 @@ async function seedIfEmpty(supabase) {
 }
 
 async function fetchExistingUrls(supabase) {
-  const urls = new Set()
+  const pins = new Map()
   const pageSize = 1000
   let from = 0
 
   while (true) {
     const { data, error } = await supabase
       .from('pins')
-      .select('source_url')
+      .select('source_url, added_by, raw_data, title, description, duration, image_url, media_url, type')
       .range(from, from + pageSize - 1)
     if (error) throw new Error(`Supabase: ${error.message}`)
     if (!data || data.length === 0) break
     for (const row of data) {
       const canonical = canonicalPinUrl(row.source_url)
-      if (canonical) urls.add(canonical)
+      if (canonical) {
+        pins.set(canonical, row)
+      }
     }
     if (data.length < pageSize) break
     from += pageSize
   }
 
-  return urls
+  return pins
 }
 
 async function clickText(page, texts) {
@@ -251,35 +259,32 @@ async function applyCookies(page) {
   const raw = (process.env.PINTEREST_COOKIES || '').trim()
   if (!raw) return false
 
-  try {
-    const parsed = JSON.parse(raw)
-    const sameSite = (value) => {
-      const normalized = String(value || '').toLowerCase()
-      if (normalized === 'strict') return 'Strict'
-      if (normalized === 'lax') return 'Lax'
-      if (normalized === 'none' || normalized === 'no_restriction') return 'None'
-      return undefined
-    }
-    const cookies = (Array.isArray(parsed) ? parsed : [])
-      .filter((cookie) => cookie && cookie.name && cookie.value)
-      .map((cookie) => ({
-        name: cookie.name,
-        value: cookie.value,
-        domain: cookie.domain || '.pinterest.com',
-        path: cookie.path || '/',
-        secure: cookie.secure !== false,
-        httpOnly: Boolean(cookie.httpOnly),
-        sameSite: sameSite(cookie.sameSite),
-        expires: cookie.expirationDate ? Math.floor(cookie.expirationDate) : undefined,
-      }))
-    if (cookies.length === 0) return false
-    await page.setCookie(...cookies)
-    console.log(`Aplicadas ${cookies.length} cookies de Pinterest.`)
-    return true
-  } catch {
-    console.warn('PINTEREST_COOKIES no es un JSON valido. Se ignora.')
-    return false
+  const parsed = parsePinterestCookies(raw)
+  const sameSite = (value) => {
+    const normalized = String(value || '').toLowerCase()
+    if (normalized === 'strict') return 'Strict'
+    if (normalized === 'lax') return 'Lax'
+    if (normalized === 'none' || normalized === 'no_restriction') return 'None'
+    return undefined
   }
+  const cookies = parsed
+    .filter((cookie) => cookie && cookie.name && cookie.value)
+    .map((cookie) => ({
+      name: cookie.name,
+      value: cookie.value,
+      domain: cookie.domain || '.pinterest.com',
+      path: cookie.path || '/',
+      secure: cookie.secure !== false,
+      httpOnly: Boolean(cookie.httpOnly),
+      sameSite: sameSite(cookie.sameSite),
+      expires: cookie.expirationDate ? Math.floor(cookie.expirationDate) : undefined,
+    }))
+  if (cookies.length === 0) {
+    throw new Error('PINTEREST_COOKIES no contiene cookies con nombre y valor.')
+  }
+  await page.setCookie(...cookies)
+  console.log(`Aplicadas ${cookies.length} cookies de Pinterest.`)
+  return true
 }
 
 async function scrapeBoard() {
@@ -288,6 +293,7 @@ async function scrapeBoard() {
 
   const browser = await puppeteer.launch({
     headless: 'new',
+    protocolTimeout: 900_000,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
@@ -315,8 +321,7 @@ async function scrapeBoard() {
     }
 
     console.log('Cargando el tablero...')
-    await page.goto(BOARD_URL, { waitUntil: 'networkidle2', timeout: 60_000 })
-    await sleep(2000)
+    await page.goto(BOARD_URL, { waitUntil: 'domcontentloaded', timeout: 120_000 })
 
     const finalUrl = page.url()
     if (/\/login|\/ideas/.test(finalUrl)) {
@@ -324,6 +329,10 @@ async function scrapeBoard() {
         `Pinterest no mostro el tablero (URL final: ${finalUrl}). Comprueba BOARD_URL, que la cuenta tenga acceso y que el login funcione.`,
       )
     }
+
+    await page.waitForSelector('a[href*="/pin/"]', { timeout: 60_000 }).catch(() => {
+      throw new Error(`Pinterest no mostro pines en el tablero (URL final: ${finalUrl}).`)
+    })
 
     const pins = await autoScrollAndCollect(page, MAX_PINS)
     return pins
@@ -358,6 +367,7 @@ async function autoScrollAndCollect(page, maxPins) {
       const collected = new Map()
       const started = Date.now()
       let lastCount = 0
+      let lastHeight = 0
       let stableTicks = 0
 
       await new Promise((resolve) => {
@@ -387,17 +397,19 @@ async function autoScrollAndCollect(page, maxPins) {
 
           window.scrollBy(0, 1400)
 
-          if (collected.size === lastCount) stableTicks += 1
+          const currentHeight = document.documentElement.scrollHeight
+          if (collected.size === lastCount && currentHeight === lastHeight) stableTicks += 1
           else {
             stableTicks = 0
             lastCount = collected.size
+            lastHeight = currentHeight
           }
 
           const reachedEnd =
             window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 300
           const timedOut = Date.now() - started > timeoutMs
 
-          if (collected.size >= target || (reachedEnd && stableTicks >= 10) || timedOut) {
+          if (collected.size >= target || (reachedEnd && stableTicks >= 30) || timedOut) {
             clearInterval(timer)
             resolve()
           }
@@ -406,7 +418,7 @@ async function autoScrollAndCollect(page, maxPins) {
 
       return Array.from(collected.values())
     },
-    { target: maxPins, timeoutMs: 300_000 },
+    { target: maxPins, timeoutMs: 720_000 },
   )
 }
 
